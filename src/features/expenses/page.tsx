@@ -79,13 +79,18 @@ export async function ExpensesPage({
   homeId: string;
   search: Record<string, string | string[] | undefined>;
 }) {
-  const home = await getHome(homeId),
-    { db, user } = await requireUser(),
-    { locale, t: ui } = await i18n(),
-    t = expenseMessages(locale),
+  const [home, { db, user }, { locale, t: ui }] = await Promise.all([
+    getHome(homeId),
+    requireUser(),
+    i18n(),
+  ]);
+  const t = expenseMessages(locale),
     today = homeDate(home.timezone),
     base = `/homes/${homeId}/expenses`;
-  const generated = await db.rpc('generate_recurring_expenses', { target: homeId });
+  const [generated, members] = await Promise.all([
+    db.rpc('generate_recurring_expenses', { target: homeId }),
+    getMembers(homeId),
+  ]);
   if (generated.error)
     return (
       <section className="panel">
@@ -112,92 +117,104 @@ export async function ExpensesPage({
   const category = categories.find((c) => c === search.category);
   let expenseQuery = db.from('expenses').select('*').eq('home_id', homeId).is('deleted_at', null);
   if (category) expenseQuery = expenseQuery.eq('category', category);
-  // Fetch only the displayed window; balances remain computed from the complete exact ledger.
-  const expenses =
+  // Fetch the visible window plus summary totals and balances in one wave.
+  const [
+    expenses,
+    payments,
+    recurring,
+    occurrences,
+    events,
+    links,
+    shoppingListResult,
+    categoryTotals,
+    balanceResult,
+  ] = await Promise.all([
     tab === 'expenses'
-      ? await readPage(expenseQuery.order('expense_date', { ascending: false }).order('id'))
-      : [];
+      ? readPage(expenseQuery.order('expense_date', { ascending: false }).order('id'))
+      : Promise.resolve([]),
+    tab === 'balances'
+      ? readPage(
+          db
+            .from('settlements')
+            .select('*')
+            .eq('home_id', homeId)
+            .order('payment_date', { ascending: false })
+            .order('id'),
+        )
+      : Promise.resolve([]),
+    tab === 'recurring'
+      ? readPage(
+          db
+            .from('recurring_expenses')
+            .select('*')
+            .eq('home_id', homeId)
+            .order('next_date')
+            .order('id'),
+        )
+      : Promise.resolve([]),
+    tab === 'recurring'
+      ? readPage(
+          db
+            .from('recurring_expense_instances')
+            .select('*')
+            .eq('home_id', homeId)
+            .eq('status', 'pending')
+            .order('period_date')
+            .order('id'),
+        )
+      : Promise.resolve([]),
+    tab === 'history' ? readExpenseActivity(db, homeId, page) : Promise.resolve([]),
+    typeof search.shopping === 'string'
+      ? readRows(
+          db
+            .from('shopping_list_expense_links')
+            .select('*')
+            .eq('home_id', homeId)
+            .eq('shopping_list_id', search.shopping)
+            .order('shopping_list_id'),
+        )
+      : Promise.resolve([]),
+    typeof search.shopping === 'string'
+      ? db
+          .from('shopping_lists')
+          .select('*')
+          .eq('home_id', homeId)
+          .eq('id', search.shopping)
+          .maybeSingle()
+      : Promise.resolve(null),
+    tab === 'expenses' ? readCategoryTotals(db, homeId, category) : Promise.resolve([]),
+    db.rpc('expense_balances', { target: homeId }),
+  ]);
   const expenseIds = expenses.map((e) => e.id);
-  const [splits, payments, recurring, occurrences, receipts, events, links, members, settled] =
-    await Promise.all([
-      expenseIds.length
-        ? readRows(
-            db
-              .from('expense_splits')
-              .select('*')
-              .eq('home_id', homeId)
-              .in('expense_id', expenseIds)
-              .order('expense_id')
-              .order('user_id'),
-          )
-        : [],
-      tab === 'balances'
-        ? readPage(
-            db
-              .from('settlements')
-              .select('*')
-              .eq('home_id', homeId)
-              .order('payment_date', { ascending: false })
-              .order('id'),
-          )
-        : [],
-      tab === 'recurring'
-        ? readPage(
-            db
-              .from('recurring_expenses')
-              .select('*')
-              .eq('home_id', homeId)
-              .order('next_date')
-              .order('id'),
-          )
-        : [],
-      tab === 'recurring'
-        ? readPage(
-            db
-              .from('recurring_expense_instances')
-              .select('*')
-              .eq('home_id', homeId)
-              .eq('status', 'pending')
-              .order('period_date')
-              .order('id'),
-          )
-        : [],
-      expenseIds.length
-        ? readRows(
-            db
-              .from('expense_attachments')
-              .select('*')
-              .eq('home_id', homeId)
-              .in('expense_id', expenseIds)
-              .order('id'),
-          )
-        : [],
-      tab === 'history' ? readExpenseActivity(db, homeId, page) : [],
-      typeof search.shopping === 'string'
-        ? readRows(
-            db
-              .from('shopping_list_expense_links')
-              .select('*')
-              .eq('home_id', homeId)
-              .eq('shopping_list_id', search.shopping)
-              .order('shopping_list_id'),
-          )
-        : [],
-      getMembers(homeId),
-      expenseIds.length
-        ? db.rpc('settled_expense_ids', { target: homeId, items: expenseIds })
-        : null,
-    ]);
+  const [splits, receipts, settled] = expenseIds.length
+    ? await Promise.all([
+        readRows(
+          db
+            .from('expense_splits')
+            .select('*')
+            .eq('home_id', homeId)
+            .in('expense_id', expenseIds)
+            .order('expense_id')
+            .order('user_id'),
+        ),
+        readRows(
+          db
+            .from('expense_attachments')
+            .select('*')
+            .eq('home_id', homeId)
+            .in('expense_id', expenseIds)
+            .order('id'),
+        ),
+        db.rpc('settled_expense_ids', { target: homeId, items: expenseIds }),
+      ])
+    : [[], [], null];
   if (settled?.error) throw new Error('expense_settlements_read_failed');
   const settledIds = new Set(settled?.data ?? []);
   const pageTotal = expenses.reduce((sum, expense) => sum + BigInt(expense.amount), 0n);
-  const summary = summarizeCategories(
-    tab === 'expenses' ? await readCategoryTotals(db, homeId, category) : [],
-  );
+  const summary = summarizeCategories(categoryTotals);
   const hasNext = [expenses, payments, recurring, occurrences, events].some(
     (rows) => rows.length === 50,
   );
-  const balanceResult = await db.rpc('expense_balances', { target: homeId });
   if (balanceResult.error) throw new Error('expense_balance_read_failed');
   const balances = balanceResult.data;
   const me = balances.find((b) => b.user_id === user.id)?.balance ?? '0',
@@ -233,28 +250,22 @@ export async function ExpensesPage({
   let initial: ExpenseBody | undefined;
   let shoppingList: string | undefined;
   let shoppingError = false;
-  if (typeof search.shopping === 'string') {
-    const list = await db
-      .from('shopping_lists')
-      .select('*')
-      .eq('home_id', homeId)
-      .eq('id', search.shopping)
-      .maybeSingle();
+  if (shoppingListResult) {
     if (
-      list.error ||
-      !list.data?.completed_at ||
-      list.data.deleted_at ||
+      shoppingListResult.error ||
+      !shoppingListResult.data?.completed_at ||
+      shoppingListResult.data.deleted_at ||
       links.some((l) => l.shopping_list_id === search.shopping)
     )
       shoppingError = true;
     else {
-      shoppingList = list.data.id;
+      shoppingList = shoppingListResult.data.id;
       initial = {
-        title: list.data.name,
+        title: shoppingListResult.data.name,
         amount: '',
         date: today,
         payer: user.id,
-        category: inferCategory(list.data.name),
+        category: inferCategory(shoppingListResult.data.name),
         split_mode: 'equal',
         participants: people.map((p) => ({ user_id: p.id, weight: '1' })),
       };
@@ -295,6 +306,7 @@ export async function ExpensesPage({
             id="new-expense"
             title={shoppingList ? t.shopping : t.newExpense}
             closeLabel={ui.closePanel}
+            presentation="sheet"
             defaultOpen={Boolean(shoppingList || shoppingError || search.create === 'expense')}
           >
             {shoppingError ? (
@@ -456,6 +468,7 @@ export async function ExpensesPage({
           <CreatePanel
             title={t.recordPayment}
             closeLabel={ui.closePanel}
+            presentation="sheet"
             key={
               suggestedPayment
                 ? `${suggestedPayment.from}-${suggestedPayment.to}-${suggestedPayment.amount}`
@@ -580,6 +593,7 @@ export async function ExpensesPage({
           <CreatePanel
             title={t.newRecurring}
             closeLabel={ui.closePanel}
+            presentation="sheet"
             id="new-recurring"
             defaultOpen={search.create === 'recurring'}
           >

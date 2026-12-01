@@ -6,11 +6,12 @@ import { Chat } from '@/features/chat/chat';
 import type { ChatPage } from '@/features/chat/models';
 export default async function ChatPageRoute({ params }: { params: Promise<{ homeId: string }> }) {
   const { homeId } = await params;
-  const home = await getHome(homeId),
-    { db, user } = await requireUser(),
-    { locale } = await i18n(),
-    t = chatMessages(locale);
-  const { data, error } = await db.rpc('chat_page', { target: homeId });
+  const [{ db, user }, { locale }] = await Promise.all([requireUser(), i18n()]);
+  const t = chatMessages(locale);
+  const [home, { data, error }] = await Promise.all([
+    getHome(homeId),
+    db.rpc('chat_page', { target: homeId }),
+  ]);
   return (
     <section className="stack">
       <PageHeader title={t.title} description={t.body} />

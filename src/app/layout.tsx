@@ -17,7 +17,7 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     width: 'device-width',
     initialScale: 1,
-    themeColor: theme === 'dark' ? '#0d0f12' : '#f5f7f4',
+    themeColor: theme === 'dark' ? '#121317' : '#f9f8fd',
     colorScheme: theme === 'dark' ? 'dark' : 'light',
   };
 }

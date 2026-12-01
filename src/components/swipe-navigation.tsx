@@ -23,7 +23,9 @@ export function SwipeNavigation({ label }: { label: string }) {
         !event.isPrimary ||
         pending ||
         !main!.querySelector('nav.section-tabs [aria-current]') ||
-        document.querySelector('dialog[open]')
+        document.querySelector(
+          'dialog[open], details.ui-create-panel[data-presentation="sheet"][open]',
+        )
       ) {
         reset();
         return;

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { createElement, type ReactNode } from 'react';
+import { createElement, Suspense, type ReactNode } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Link from 'next/link';
@@ -171,6 +171,7 @@ test('Home prioritizes operational summaries, keeps one tasks/shopping destinati
     const { default: HomePage } = await component<{
       default: (props: { params: Promise<{ homeId: string }> }) => Promise<ReactNode>;
     }>('src/app/(workspace)/homes/[homeId]/page.tsx', {
+      react: { Suspense },
       '@/components/ui/page-header': { PageHeader },
       '@/components/navigation': { HomeSections },
       '@/components/home-members': { HomeMembers: () => null },

@@ -274,3 +274,39 @@ test('ranking omits duplicate history including zero, and keeps differing histor
     assert.ok(html.includes('Roomie de prueba'));
   }
 });
+
+test('create panel supports floating sheet presentation while keeping form children mounted', () => {
+  const openHtml = renderToStaticMarkup(
+    jsx(CreatePanel, {
+      title: 'Create expense',
+      closeLabel: 'Close sheet',
+      presentation: 'sheet',
+      defaultOpen: true,
+      children: createElement('input', { name: 'amount', 'aria-label': 'Amount' }),
+    }),
+  );
+  assert.ok(openHtml.includes('<details class="panel ui-create-panel" data-presentation="sheet"'));
+  assert.ok(openHtml.includes('open=""'));
+  assert.ok(openHtml.includes('class="ui-sheet-backdrop"'));
+  assert.ok(openHtml.includes('role="dialog"'));
+  assert.ok(openHtml.includes('aria-modal="true"'));
+  assert.ok(openHtml.includes('aria-labelledby='));
+  assert.ok(openHtml.includes('class="ui-sheet-title">Create expense</strong>'));
+  assert.ok(openHtml.includes('Close sheet'));
+  assert.ok(openHtml.includes('name="amount"'));
+
+  const closedHtml = renderToStaticMarkup(
+    jsx(CreatePanel, {
+      title: 'Create expense',
+      closeLabel: 'Close sheet',
+      presentation: 'sheet',
+      children: createElement('input', { name: 'amount', 'aria-label': 'Amount' }),
+    }),
+  );
+  assert.ok(
+    closedHtml.includes('<details class="panel ui-create-panel" data-presentation="sheet"'),
+  );
+  assert.ok(!closedHtml.includes('open=""'));
+  assert.ok(!closedHtml.includes('role="dialog"'));
+  assert.ok(closedHtml.includes('name="amount"'));
+});

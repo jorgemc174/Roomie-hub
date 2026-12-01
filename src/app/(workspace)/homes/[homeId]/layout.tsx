@@ -1,7 +1,7 @@
 import { SwipeNavigation } from '@/components/swipe-navigation';
 import Link from 'next/link';
 import { Settings, House } from 'lucide-react';
-import { getHome, signedImage } from '@/lib/data';
+import { getHome, getProfile, signedImage } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { Brand } from '@/components/brand';
 import { Navigation } from '@/components/navigation';
@@ -15,9 +15,11 @@ export default async function WorkspaceLayout({
   params: Promise<{ homeId: string }>;
 }) {
   const { homeId } = await params;
-  const home = await getHome(homeId);
-  const { t } = await i18n();
-  const image = await signedImage('home-images', home.image_path);
+  const [home, { t }, profile] = await Promise.all([getHome(homeId), i18n(), getProfile()]);
+  const [image] = await Promise.all([
+    signedImage('home-images', home.image_path),
+    signedImage('avatars', profile.avatar_path),
+  ]);
   return (
     <div className="app-shell">
       <aside className="sidebar">

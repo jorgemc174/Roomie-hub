@@ -13,9 +13,24 @@ export function HomeSync({ homeId }: { homeId: string }) {
     let disposed = false;
     let channel: ReturnType<typeof db.channel> | undefined;
     let timer: ReturnType<typeof setTimeout>;
+    let initialSynced = false;
+    let needsResync = false;
+    let hiddenAt = document.hidden ? Date.now() : 0;
+    let blurredAt = document.hasFocus() ? 0 : Date.now();
     const refresh = () => {
       clearTimeout(timer);
       if (!disposed) timer = setTimeout(() => router.refresh(), 250);
+    };
+    const markSynced = () => {
+      setConnected(true);
+      if (needsResync) {
+        needsResync = false;
+        initialSynced = true;
+        refresh();
+      } else if (!initialSynced) {
+        initialSynced = true;
+        if (performance.now() >= 1500) refresh();
+      }
     };
     const connect = async () => {
       // SSR cookies must be read before the first websocket subscription; otherwise
@@ -36,11 +51,14 @@ export function HomeSync({ homeId }: { homeId: string }) {
           config: { postgres_changes_options: { wait: true, timeout: 15000 } },
         })
         .on('system', {}, (payload) => {
-          // Channel join can precede the PostgreSQL listener. Refetch when it is ready,
-          // closing the read/subscribe gap, and expose replication errors as degraded.
+          // Resync after degraded states or if subscribing took >=1.5 s since navigation start.
           if (disposed) return;
-          setConnected(payload.status === 'ok');
-          if (payload.status === 'ok') refresh();
+          if (payload.status === 'ok') {
+            markSynced();
+          } else {
+            setConnected(false);
+            needsResync = true;
+          }
         })
         .on(
           'postgres_changes',
@@ -86,18 +104,49 @@ export function HomeSync({ homeId }: { homeId: string }) {
       }
       channel.subscribe((status) => {
         if (disposed) return;
-        setConnected(status === 'SUBSCRIBED');
-        if (status === 'SUBSCRIBED') refresh();
+        if (status === 'SUBSCRIBED') {
+          markSynced();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setConnected(false);
+          needsResync = true;
+        }
       });
     };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else if (document.visibilityState === 'visible') {
+        const awayMs = hiddenAt > 0 ? Date.now() - hiddenAt : 0;
+        hiddenAt = 0;
+        if (awayMs >= 3000) {
+          blurredAt = 0;
+          refresh();
+        }
+      }
+    };
+    const onBlur = () => {
+      blurredAt = Date.now();
+    };
+    const onFocus = () => {
+      const awayMs = blurredAt > 0 ? Date.now() - blurredAt : 0;
+      blurredAt = 0;
+      if (awayMs >= 3000) refresh();
+    };
     void connect().catch(() => {
-      if (!disposed) setConnected(false);
+      if (!disposed) {
+        setConnected(false);
+        needsResync = true;
+      }
     });
-    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     return () => {
       disposed = true;
       clearTimeout(timer);
-      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
       if (channel) void db.removeChannel(channel);
     };
   }, [homeId, router]);

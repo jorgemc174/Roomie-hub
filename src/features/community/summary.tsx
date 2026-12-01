@@ -4,9 +4,8 @@ import { requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { communityMessages } from './messages';
 export async function CommunitySummary({ homeId }: { homeId: string }) {
-  const { db, user } = await requireUser(),
-    { locale } = await i18n(),
-    t = communityMessages(locale);
+  const [{ db, user }, { locale }] = await Promise.all([requireUser(), i18n()]);
+  const t = communityMessages(locale);
   const { data, error } = await db.rpc('community_balances', { target: homeId });
   if (error) return <p className="notice">{error.code === 'PGRST202' ? t.migration : t.error}</p>;
   const b = data.find((x) => x.user_id === user.id);

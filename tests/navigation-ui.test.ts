@@ -271,3 +271,25 @@ test('message options preserve edit ownership, reactions and pending safeguards'
   assert.ok(own.includes('>Editar</button>'));
   assert.equal((own.match(/<button\b/g) ?? []).length, (own.match(/disabled=""/g) ?? []).length);
 });
+
+test('both locales provide non-empty labels for navigation quick-jump popovers', () => {
+  const keys = [
+    'navMonth',
+    'navUpcoming',
+    'navHistory',
+    'navMovements',
+    'navBalances',
+    'navRecurring',
+    'navShopping',
+    'navRanking',
+    'navTasks',
+    'navPunishments',
+    'quickSections',
+  ] as const;
+  for (const t of [es, en]) {
+    for (const key of keys) {
+      assert.equal(typeof t[key], 'string');
+      assert.ok(t[key].trim().length > 0, `Missing dictionary label for ${key}`);
+    }
+  }
+});

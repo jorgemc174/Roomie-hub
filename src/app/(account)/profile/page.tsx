@@ -7,9 +7,7 @@ import { i18n } from '@/lib/i18n/server';
 import { ProfileForm } from './profile-form';
 import { AccountLink } from '@/components/account-navigation';
 export default async function Profile() {
-  const profile = await getProfile();
-  const { user } = await requireUser();
-  const prefs = await i18n();
+  const [profile, { user }, prefs] = await Promise.all([getProfile(), requireUser(), i18n()]);
   const { t } = prefs;
   const image = await signedImage('avatars', profile.avatar_path);
   return (

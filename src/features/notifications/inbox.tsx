@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { AccountLink } from '@/components/account-navigation';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Feedback } from '@/components/ui/feedback';
-import { Bell, LoaderCircle } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { Bell, LoaderCircle, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 import { useLocale } from '@/lib/i18n/provider';
 import { safeNext } from '@/lib/validation';
@@ -13,26 +13,204 @@ import { notificationMessages } from './messages';
 import { noticeHref, type Notice } from './models';
 import { useNoticesRealtime } from './realtime';
 export function NotificationBell() {
-  const t = notificationMessages(useLocale()),
-    [count, setCount] = useState(0);
+  const locale = useLocale(),
+    t = notificationMessages(locale),
+    [count, setCount] = useState(0),
+    [open, setOpen] = useState(false),
+    [items, setItems] = useState<Notice[]>([]),
+    [loading, setLoading] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef(false);
+  const panelId = useId();
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  const loadLatest = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data, error: queryError } = await browserClient()
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(8);
+      if (queryError) throw queryError;
+      setItems(data);
+    } catch {
+      setError(t.error);
+    } finally {
+      setLoading(false);
+    }
+  }, [t.error]);
+
   const refresh = useCallback(async () => {
-    const { count, error } = await browserClient()
+    const { count: unreadCount, error: countError } = await browserClient()
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .is('read_at', null);
-    if (!error) setCount(count ?? 0);
-  }, []);
+    if (!countError) setCount(unreadCount ?? 0);
+    if (openRef.current) await loadLatest();
+  }, [loadLatest]);
+
   useNoticesRealtime(refresh);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !wrapRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  async function mark(id?: string) {
+    setBusy(true);
+    setError('');
+    try {
+      if (!navigator.onLine || !(await readNotices(id))) throw new Error();
+      await Promise.all([loadLatest(), refresh()]);
+    } catch {
+      setError(t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <AccountLink
-      className="topbar-action notification-bell"
-      href="/notifications"
-      aria-label={`${t.title}${count ? ` (${count})` : ''}`}
-    >
-      <Bell size={20} aria-hidden="true" />
-      <span>{t.title}</span>
-      {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
-    </AccountLink>
+    <div className="notification-bell-wrap" ref={wrapRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="topbar-action notification-bell"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${t.title}${count ? ` (${count})` : ''}`}
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) void loadLatest();
+        }}
+      >
+        <Bell size={20} aria-hidden="true" />
+        <span>{t.title}</span>
+        {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
+      </button>
+      {open && (
+        <section
+          id={panelId}
+          className="notification-popover"
+          aria-label={t.title}
+          aria-busy={loading || busy}
+        >
+          <header className="notification-popover-head">
+            <strong>{t.title}</strong>
+            <div className="notification-popover-controls">
+              {count > 0 && (
+                <button
+                  type="button"
+                  className="text-link notification-mark-all"
+                  disabled={busy}
+                  onClick={() => void mark()}
+                >
+                  {t.all}
+                </button>
+              )}
+              <button
+                type="button"
+                className="notification-popover-close"
+                aria-label={t.close}
+                onClick={() => {
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
+          <div className="notification-popover-list">
+            {loading && !items.length && (
+              <p className="ui-inline-loading" role="status">
+                <LoaderCircle size={16} className="ui-spinner" aria-hidden="true" />
+                {t.loading}
+              </p>
+            )}
+            {error && <Feedback kind="error">{error}</Feedback>}
+            {!loading && !items.length && !error && <p className="muted">{t.empty}</p>}
+            {items.map((n) => (
+              <article
+                key={n.id}
+                className={`notification-popover-item${!n.read_at ? ' unread' : ''}`}
+              >
+                <div className="notification-popover-row">
+                  <Link
+                    href={safeNext(noticeHref(n))}
+                    className="notification-popover-title"
+                    onClick={() => setOpen(false)}
+                  >
+                    {n.title}
+                  </Link>
+                  {!n.read_at && (
+                    <span className="unread-dot" aria-label={t.unread}>
+                      ●
+                    </span>
+                  )}
+                </div>
+                {n.body && <p className="notification-popover-body">{n.body}</p>}
+                <div className="notification-popover-meta">
+                  <time dateTime={n.created_at}>
+                    {new Intl.DateTimeFormat(locale, {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    }).format(new Date(n.created_at))}
+                  </time>
+                  {!n.read_at && (
+                    <button
+                      type="button"
+                      className="text-link notification-mark-one"
+                      disabled={busy}
+                      onClick={() => void mark(n.id)}
+                    >
+                      {t.read}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <footer className="notification-popover-foot">
+            <AccountLink className="text-link" href="/notifications" onClick={() => setOpen(false)}>
+              {t.viewAll}
+            </AccountLink>
+            <AccountLink
+              className="text-link"
+              href="/notifications/preferences"
+              onClick={() => setOpen(false)}
+            >
+              {t.preferences}
+            </AccountLink>
+          </footer>
+        </section>
+      )}
+    </div>
   );
 }
 export function Inbox({ initial }: { initial: Notice[] }) {

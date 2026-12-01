@@ -1,6 +1,13 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
-  experimental: { serverActions: { bodySizeLimit: '32mb' } },
+  experimental: {
+    serverActions: { bodySizeLimit: '32mb' },
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+    agentUpgrade: 'security',
+  },
   poweredByHeader: false,
   async headers() {
     return [

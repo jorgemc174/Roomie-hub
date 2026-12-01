@@ -2,18 +2,24 @@
 name: RoomieHub
 description: Herramienta cotidiana de convivencia, clara y tranquila, con verde como orientación.
 colors:
-  primary: '#257a55'
-  primary-dark: '#8fe0b5'
-  background: '#f5f7f4'
-  background-dark: '#0d0f12'
-  surface: '#ffffff'
-  surface-dark: '#1c1f25'
-  ink: '#1e2a26'
-  ink-dark: '#ebeef1'
-  muted: '#5a6862'
-  muted-dark: '#a3abb5'
-  line: '#e1e6e1'
-  line-dark: '#393f49'
+  primary: '#30d098'
+  primary-ink: '#0f7652'
+  primary-dark: '#34d399'
+  violet: '#7c3aed'
+  amber-bar: '#f59e0b'
+  blue-bar: '#38bdf8'
+  background: '#f9f8fd'
+  background-dark: '#121317'
+  chrome: '#ffffff'
+  chrome-dark: '#17181d'
+  surface: '#f2f1f6'
+  surface-dark: '#1d1f24'
+  ink: '#16181d'
+  ink-dark: '#f1f2f6'
+  muted: '#555966'
+  muted-dark: '#9ca3b0'
+  line: '#e4e3ec'
+  line-dark: '#2d3039'
 typography:
   body:
     fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
@@ -21,19 +27,20 @@ typography:
     lineHeight: 1.6
   page-title:
     fontSize: '2rem'
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.14
-    letterSpacing: '-0.025em'
+    letterSpacing: '-0.03em'
   section-title:
     fontSize: '1.125rem'
     fontWeight: 600
     lineHeight: 1.35
   mobile-title:
     fontSize: '1.625rem'
-    fontWeight: 600
+    fontWeight: 700
 rounded:
-  control: '12px'
-  panel: '16px'
+  control: '14px'
+  panel: '20px'
+  button: '9999px'
 spacing:
   base: '4px'
   control: '12px'
@@ -42,11 +49,11 @@ spacing:
 
 ## Overview
 
-Sistema refinado y verificado sobre la implementación existente. Modo Operate de Impeccable y modalidad app de Taste Skill: la calidad se mide por comprensión, legibilidad y acciones disponibles. Mantener la identidad verde. Los tokens normativos son los de los archivos CSS y esta documentación refleja la entrega verificada. No cambiar la paleta por una receta de skill: los colores existentes pasan la revisión de legibilidad en los estados probados; se mejora la jerarquía, no la saturación.
+Sistema refinado y verificado sobre la implementación existente, alineado visualmente con la referencia de Figma (modos claro y oscuro). Modo Operate de Impeccable y modalidad app de Taste Skill: la calidad se mide por comprensión, legibilidad y acciones disponibles. Mantener la identidad verde menta. Los tokens normativos son los de los archivos CSS y esta documentación refleja la entrega verificada.
 
 ## Colors
 
-Las variables semánticas están en `src/app/globals.css`; escala y componentes compartidos en `src/styles/system.css`. El fondo oscuro es grafito neutro (decisión del usuario, 2026-11-01), no negro absoluto ni azul; el verde menta y los tintes pastel aportan el color. Paleta «Menta y pastel» (2026-11-01): El verde menta guía la navegación, las acciones y Tareas. Calendario usa celeste, Gastos melocotón, Convivencia lavanda y los puntos negativos y castigos rosa. En Gastos, los saldos negativos usan rojo financiero, los positivos verde y los ceros tono neutro. El saldo propio a cero dice «Estás saldado» / «You’re settled up». Cada pastel tiene `--X` (tinte de fondo) y `--X-ink` (texto/icono legible, AA ≥4,5:1 sobre su tinte y sobre superficie en ambos temas). Los colores codifican significado, nunca decoran. Distinguir fondo, superficie y control. El acento orienta la navegación y la acción principal. El rojo indica errores, acciones destructivas y saldos deudores. Los tintes de eventos del calendario codifican su origen, no decoran todos los bloques.
+Las variables semánticas están en `src/app/globals.css`; escala y componentes compartidos en `src/styles/system.css`. El lienzo claro usa lavanda muy suave (`#f9f8fd`) con superficies `#f2f1f6` y barras `#ffffff`; el fondo oscuro es grafito neutro (`#121317`), con barras `#17181d` y tarjetas `#1d1f24`, acompañado de un resplandor ambiental sutil en menta y violeta. El verde menta vibrante (`#30d098`/`#34d399` en botones principales e indicadores activos, y `--accent` `#0f7652`/`#45dfa6` en texto legible) guía la navegación y acciones principales; el violeta (`#7c3aed`) destaca filtros activos, el día seleccionado del calendario y el contador de avisos; el ámbar (`--amber-bar`) y el azul (`--blue-bar`) marcan las franjas laterales de tareas, castigos y eventos. Cada pastel conserva `--X` (tinte de fondo) y `--X-ink` (texto/icono legible, AA ≥4,5:1 sobre su tinte y sobre superficie en ambos temas). En Gastos, los saldos negativos usan rojo financiero (`--debt`), los positivos verde (`--mint-ink`) y los ceros tono neutro. Los colores codifican significado, nunca decoran.
 
 ## Typography
 
@@ -54,15 +61,15 @@ Mantener fuentes de sistema disponibles sin descargas ni cambios de métricas po
 
 ## Layout
 
-Mobile first. Móvil: navegación inferior con las cinco secciones y etiquetas, áreas seguras, contenido que no quede tapado por la barra. Entre 701 y 1050 px el contenido ocupa el ancho disponible y las cinco secciones pasan a una barra inferior rotulada; desde 1051 px se conserva la sidebar con nombre del piso y texto de destinos. Ancho de lectura restringido para formularios; listas y calendario utilizan el espacio útil. Las pestañas internas se desplazan dentro de su propio contenedor y conservan el enlace activo. No añadir un menú Más ni ocultar secciones sin una necesidad demostrada.
+Mobile first. Móvil: navegación inferior limpia (`--chrome`) con las cinco secciones, etiquetas e indicador superior menta en el destino activo, áreas seguras y contenido que no quede tapado por la barra. Entre 701 y 1050 px el contenido ocupa el ancho disponible y las cinco secciones pasan a una barra inferior rotulada; desde 1051 px se conserva la sidebar con nombre del piso en tarjeta y texto de destinos. Barra superior neutra (`--chrome`) con pastilla identificadora del piso y avatar anillado en menta. Ancho de lectura restringido para formularios; listas y calendario utilizan el espacio útil. Las pestañas internas se desplazan dentro de su propio contenedor y conservan el enlace activo. No añadir un menú Más ni ocultar secciones sin una necesidad demostrada.
 
 ## Elevation & Depth
 
-Separar por espaciado, líneas y pasos de luminosidad. Evitar sombra y borde fuerte simultáneos, superficies anidadas y tarjetas meramente decorativas. Reservar elevación perceptible para elementos superpuestos.
+Separar por espaciado, líneas sutiles (`--line`), pasos de luminosidad (`--bg` / `--surface` / `--raised` / `--chrome`) y sombras ligeras (`--shadow-card` en tarjetas, `--shadow` en tarjeta de acceso y menús flotantes). Evitar bordes pesados; reservar la elevación marcada para elementos superpuestos.
 
 ## Shapes
 
-Controles de 12 px de radio y paneles de 16 px, definidos mediante tokens. Las tarjetas de pisos con imagen conservan su radio específico. La base del espaciado es 4 px; 8/12 para controles, 16/24 para paneles y 24/32 para secciones. Los controles son reconocibles, con alto táctil mínimo de 44 px. No introducir botones gigantes para compensar una jerarquía confusa.
+Botones principales y secundarios en pastilla (`9999px`), badges redondeados (`9999px`), controles de 14 px de radio y paneles de 20 px, definidos mediante tokens (`src/styles/system.css`). Tarjetas de tareas, castigos y eventos del calendario con franja lateral semántica de 4 px (`border-inline-start`). La base del espaciado es 4 px; 8/12 para controles, 16/24 para paneles y 24/32 para secciones. Los controles son reconocibles, con alto táctil mínimo de 44 px. No introducir botones gigantes para compensar una jerarquía confusa.
 
 ## Components
 

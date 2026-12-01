@@ -6,9 +6,11 @@ import { i18n } from '@/lib/i18n/server';
 import { organizationMessages } from './messages';
 import { readRows } from './read-rows';
 export async function OrganizationSummary({ homeId }: { homeId: string }) {
-  const { db, user } = await requireUser();
-  const home = await getHome(homeId);
-  const { locale } = await i18n();
+  const [{ db, user }, home, { locale }] = await Promise.all([
+    requireUser(),
+    getHome(homeId),
+    i18n(),
+  ]);
   const t = organizationMessages(locale);
   const now = new Date().getTime();
   const [tasks, items] = await Promise.all([

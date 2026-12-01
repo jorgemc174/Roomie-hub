@@ -2,8 +2,10 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { configured, config as supabaseConfig } from '@/lib/supabase/config';
 export async function proxy(request: NextRequest) {
-  if (!configured()) return NextResponse.next();
   let response = NextResponse.next({ request });
+  response.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate, max-age=0');
+  if (!configured() || !request.cookies.getAll().some((cookie) => cookie.name.startsWith('sb-')))
+    return response;
   const { url, key } = supabaseConfig();
   const client = createServerClient(url, key, {
     cookies: {
@@ -22,7 +24,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await client.auth.getUser();
+  // Validate/refresh session claims locally via JWKS (revocation bounded by Supabase jwt_expiry) to avoid an Auth HTTP round-trip per request.
+  await client.auth.getClaims();
   response.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate, max-age=0');
   return response;
 }

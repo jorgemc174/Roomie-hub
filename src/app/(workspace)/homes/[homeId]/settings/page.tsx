@@ -10,18 +10,18 @@ import { CurrencySelect } from '@/components/currency-select';
 import { COMMON_TIMEZONES } from '@/lib/timezones';
 export default async function Settings({ params }: { params: Promise<{ homeId: string }> }) {
   const { homeId } = await params;
-  const home = await getHome(homeId);
-  const members = await getMembers(homeId);
-  const { db, user } = await requireUser();
-  const { data: invite, error } = await db
-    .from('invitations')
-    .select('code')
-    .eq('home_id', homeId)
-    .single();
+  const [home, members, { db, user }, { t, locale }] = await Promise.all([
+    getHome(homeId),
+    getMembers(homeId),
+    requireUser(),
+    i18n(),
+  ]);
+  const [{ data: invite, error }, image] = await Promise.all([
+    db.from('invitations').select('code').eq('home_id', homeId).single(),
+    signedImage('home-images', home.image_path),
+  ]);
   if (error) throw new Error('invitation_read_failed');
-  const { t, locale } = await i18n();
   const financeText = expenseMessages(locale);
-  const image = await signedImage('home-images', home.image_path);
   const url = process.env.NEXT_PUBLIC_SITE_URL;
   if (!url) throw new Error('site_url_missing');
   return (

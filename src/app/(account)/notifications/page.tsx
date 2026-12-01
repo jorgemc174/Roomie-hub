@@ -4,9 +4,8 @@ import { i18n } from '@/lib/i18n/server';
 import { Inbox } from '@/features/notifications/inbox';
 import { notificationMessages } from '@/features/notifications/messages';
 export default async function Notifications() {
-  const { db } = await requireUser(),
-    { locale } = await i18n(),
-    t = notificationMessages(locale);
+  const [{ db }, { locale }] = await Promise.all([requireUser(), i18n()]);
+  const t = notificationMessages(locale);
   const { data, error } = await db
     .from('notifications')
     .select('*')

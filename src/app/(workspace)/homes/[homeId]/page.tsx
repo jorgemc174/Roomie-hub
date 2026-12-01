@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { CommunitySummary } from '@/features/community/summary';
 import { ExpenseSummary } from '@/features/expenses/summary';
 import Link from 'next/link';
@@ -8,6 +9,17 @@ import { getHome, getProfile, getMembers, requireUser, signedImage } from '@/lib
 import { i18n } from '@/lib/i18n/server';
 import { OrganizationSummary } from '@/features/organization/summary';
 import { UpcomingEvent } from '@/components/ui/upcoming-event';
+
+function SummaryFallback() {
+  return (
+    <section className="panel ui-skeleton-card" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </section>
+  );
+}
+
 export default async function HomePage({ params }: { params: Promise<{ homeId: string }> }) {
   const { homeId } = await params;
   const [home, profile, members, { user }, { t, locale }] = await Promise.all([
@@ -44,10 +56,18 @@ export default async function HomePage({ params }: { params: Promise<{ homeId: s
       </header>
       <HomeSections homeId={homeId} t={t} />
       <div className="dashboard-summaries">
-        <OrganizationSummary homeId={homeId} />
-        <ExpenseSummary homeId={homeId} />
-        <UpcomingEvent homeId={homeId} />
-        <CommunitySummary homeId={homeId} />
+        <Suspense fallback={<SummaryFallback />}>
+          <OrganizationSummary homeId={homeId} />
+        </Suspense>
+        <Suspense fallback={<SummaryFallback />}>
+          <ExpenseSummary homeId={homeId} />
+        </Suspense>
+        <Suspense fallback={<SummaryFallback />}>
+          <UpcomingEvent homeId={homeId} />
+        </Suspense>
+        <Suspense fallback={<SummaryFallback />}>
+          <CommunitySummary homeId={homeId} />
+        </Suspense>
       </div>
       <div className="dashboard-people">
         <HomeMembers members={members} currentUserId={user.id} t={t} locale={locale}>

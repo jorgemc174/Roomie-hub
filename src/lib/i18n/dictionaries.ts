@@ -183,6 +183,17 @@ export const es = {
   recoveryOnly: 'Abre el enlace de recuperación de tu correo para cambiar la contraseña.',
   connectionError: 'No hemos podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.',
   passwordChanged: 'Contraseña actualizada.',
+  navMonth: 'Mes',
+  navUpcoming: 'Próximos',
+  navHistory: 'Historial',
+  navMovements: 'Movimientos',
+  navBalances: 'Saldos',
+  navRecurring: 'Recurrentes',
+  navShopping: 'Compra',
+  navRanking: 'Puntos y ranking',
+  navTasks: 'Tareas',
+  navPunishments: 'Castigos',
+  quickSections: 'Accesos rápidos',
 } as const;
 type Dictionary = { [K in keyof typeof es]: K extends 'days' ? readonly string[] : string };
 export const en: Dictionary = {
@@ -364,6 +375,17 @@ export const en: Dictionary = {
   recoveryOnly: 'Open the recovery link from your email to change your password.',
   connectionError: 'Unable to load your data. Check your connection and try again.',
   passwordChanged: 'Password updated.',
+  navMonth: 'Month',
+  navUpcoming: 'Upcoming',
+  navHistory: 'History',
+  navMovements: 'Movements',
+  navBalances: 'Balances',
+  navRecurring: 'Recurring',
+  navShopping: 'Shopping',
+  navRanking: 'Points & ranking',
+  navTasks: 'Tasks',
+  navPunishments: 'Punishments',
+  quickSections: 'Quick jump',
 };
 export type Locale = 'es' | 'en';
 export type Messages = Dictionary;

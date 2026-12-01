@@ -33,6 +33,8 @@ const es = {
   expenses: 'Gastos',
   community: 'Convivencia',
   chat: 'Chat',
+  viewAll: 'Ver todas',
+  close: 'Cerrar',
 };
 const en: typeof es = {
   title: 'Notifications',
@@ -69,5 +71,7 @@ const en: typeof es = {
   expenses: 'Expenses',
   community: 'Community',
   chat: 'Chat',
+  viewAll: 'View all',
+  close: 'Close',
 };
 export const notificationMessages = (locale: 'es' | 'en') => (locale === 'en' ? en : es);

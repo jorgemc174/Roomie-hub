@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { SectionDisclosure } from '@/components/section-disclosure';
 import { EmptyState } from '@/components/ui/empty-state';
 import Link from 'next/link';
-import { getHome, getMembers, requireUser, signedImage } from '@/lib/data';
+import { getHome, getMembers, requireUser, signedImages } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { readCommunityRows } from './queries';
 import { formatInstant } from '@/features/calendar/logic';
@@ -29,25 +29,48 @@ export async function CommunityPage({
   homeId: string;
   search: Record<string, string | string[] | undefined>;
 }) {
-  const home = await getHome(homeId),
-    { db, user } = await requireUser(),
-    { locale, t: ui } = await i18n(),
-    t = communityMessages(locale),
+  const [home, { db, user }, { locale, t: ui }] = await Promise.all([
+    getHome(homeId),
+    requireUser(),
+    i18n(),
+  ]);
+  const t = communityMessages(locale),
     base = `/homes/${homeId}/community`;
   const tab = communityTab(search.tab);
   // This module explicitly reconciles at most 500 elapsed days per request. Other views do not.
-  const report = await db.rpc('reconcile_community', { target: homeId });
+  const [report, members] = await Promise.all([
+    db.rpc('reconcile_community', { target: homeId }),
+    getMembers(homeId),
+  ]);
   if (report.error)
     return (
       <p className="notice error" role="alert">
         {['PGRST202', '42P01'].includes(report.error.code) ? t.migration : t.error}
       </p>
     );
-  const [{ reasons, punishments, redemptions, presets }, members, result] = await Promise.all([
-    readCommunityRows(db, homeId, tab),
-    getMembers(homeId),
-    db.rpc('community_balances', { target: homeId }),
-  ]);
+  const history = search.history === 'on';
+  const page =
+    typeof search.page === 'string' && /^\d{1,6}$/.test(search.page) ? Number(search.page) : 0;
+  const readRatingsPage = (targetPerson: string) => {
+    if (tab !== 'points') return Promise.resolve({ data: [], error: null });
+    let query = db
+      .from('ratings')
+      .select('*')
+      .eq('home_id', homeId)
+      .order('effective_at', { ascending: false })
+      .order('id')
+      .range(page * 50, page * 50 + 49);
+    if (targetPerson) query = query.eq('target_user_id', targetPerson);
+    if (!history) query = query.is('deleted_at', null);
+    return query;
+  };
+  const prefetchRatings = tab === 'points' && typeof search.person !== 'string';
+  const [{ reasons, punishments, redemptions, presets }, result, initialRatings] =
+    await Promise.all([
+      readCommunityRows(db, homeId, tab),
+      db.rpc('community_balances', { target: homeId }),
+      prefetchRatings ? readRatingsPage('') : Promise.resolve(null),
+    ]);
   if (result.error)
     return (
       <p className="notice error" role="alert">
@@ -58,30 +81,27 @@ export async function CommunityPage({
     person =
       typeof search.person === 'string' && balances.some((x) => x.user_id === search.person)
         ? search.person
-        : '',
-    history = search.history === 'on';
+        : '';
   const current = balances.find((x) => x.user_id === (person || user.id));
-  const page =
-    typeof search.page === 'string' && /^\d{1,6}$/.test(search.page) ? Number(search.page) : 0;
-  let query = db
-    .from('ratings')
-    .select('*')
-    .eq('home_id', homeId)
-    .order('effective_at', { ascending: false })
-    .order('id')
-    .range(page * 50, page * 50 + 49);
-  if (person) query = query.eq('target_user_id', person);
-  if (!history) query = query.is('deleted_at', null);
-  const ratings = tab === 'points' ? await query : { data: [], error: null };
+  const ratings = initialRatings ?? (await readRatingsPage(person));
   if (ratings.error)
     return (
       <p role="alert" className="notice error">
         {t.error}
       </p>
     );
-  const labels = ratings.data.length
-    ? await db.rpc('rating_author_labels', { target: homeId, items: ratings.data.map((r) => r.id) })
-    : { data: [] as AuthorLabel[], error: null };
+  const ranked = tab === 'points' ? rankMembers(balances) : [];
+  const avatarPaths = ranked.map(
+    (balance) => members.find((m) => m.user_id === balance.user_id)?.profiles?.avatar_path ?? null,
+  );
+  const [labels, avatarUrls] = await Promise.all([
+    ratings.data.length
+      ? db.rpc('rating_author_labels', { target: homeId, items: ratings.data.map((r) => r.id) })
+      : Promise.resolve({ data: [] as AuthorLabel[], error: null }),
+    tab === 'points'
+      ? signedImages('avatars', avatarPaths)
+      : Promise.resolve(new Map<string, string | null>()),
+  ]);
   if (labels.error)
     return (
       <p role="alert" className="notice error">
@@ -135,15 +155,10 @@ export async function CommunityPage({
   const rankingAvatars =
     tab === 'points'
       ? Object.fromEntries(
-          await Promise.all(
-            rankMembers(balances).map(async (balance) => {
-              const member = members.find((m) => m.user_id === balance.user_id);
-              return [
-                balance.user_id,
-                await signedImage('avatars', member?.profiles?.avatar_path ?? null),
-              ];
-            }),
-          ),
+          ranked.map((balance) => {
+            const path = members.find((m) => m.user_id === balance.user_id)?.profiles?.avatar_path;
+            return [balance.user_id, path ? (avatarUrls.get(path) ?? null) : null];
+          }),
         )
       : {};
   const filterSummary = [
@@ -287,7 +302,12 @@ export async function CommunityPage({
         (presets === null ? (
           <p className="notice">{t.presetsMigration}</p>
         ) : (
-          <CreatePanel title={t.addPreset} closeLabel={ui.closePanel} id="create-punishment-preset">
+          <CreatePanel
+            title={t.addPreset}
+            closeLabel={ui.closePanel}
+            presentation="sheet"
+            id="create-punishment-preset"
+          >
             {createPreset()}
           </CreatePanel>
         ))}
@@ -295,6 +315,7 @@ export async function CommunityPage({
         <CreatePanel
           title={t.rate}
           closeLabel={ui.closePanel}
+          presentation="sheet"
           id="create-rating"
           defaultOpen={search.create === 'rating'}
         >

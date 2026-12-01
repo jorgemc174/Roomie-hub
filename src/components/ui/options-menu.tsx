@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 export function OptionsMenu({ label, children }: { label: string; children: ReactNode }) {
   const details = useRef<HTMLDetailsElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const [flipUp, setFlipUp] = useState(false);
   const id = useId();
 
   useEffect(() => {
@@ -45,12 +46,17 @@ export function OptionsMenu({ label, children }: { label: string; children: Reac
         if (event.target !== event.currentTarget) return;
         const element = event.currentTarget;
         setExpanded(element.open);
-        if (element.open)
+        if (element.open) {
+          const rect = element.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - rect.bottom;
+          const spaceAbove = rect.top;
+          setFlipUp(spaceBelow < 260 && spaceAbove > spaceBelow);
           element
             .querySelector<HTMLElement>(
               '.ui-options-body a[href], .ui-options-body summary, .ui-options-body button:not(:disabled), .ui-options-body input:not([type="hidden"]):not(:disabled), .ui-options-body select:not(:disabled)',
             )
             ?.focus();
+        }
       }}
       onBlur={(event) => {
         if (
@@ -65,6 +71,7 @@ export function OptionsMenu({ label, children }: { label: string; children: Reac
       </summary>
       <div
         id={id}
+        data-flip={flipUp ? 'up' : undefined}
         className="ui-options-body stack"
         onClick={(event) => {
           if (

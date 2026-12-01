@@ -31,9 +31,11 @@ export async function OrganizationPage({
   homeId: string;
   search: Record<string, string | string[] | undefined>;
 }) {
-  const home = await getHome(homeId);
-  const { db, user } = await requireUser();
-  const { locale, t: ui } = await i18n();
+  const [home, { db, user }, { locale, t: ui }] = await Promise.all([
+    getHome(homeId),
+    requireUser(),
+    i18n(),
+  ]);
   const t = organizationMessages(locale);
   const today = homeDate(home.timezone ?? 'UTC');
   const requested = typeof search.from === 'string' ? search.from : '';
@@ -89,6 +91,8 @@ export async function OrganizationPage({
         </Link>
       </section>,
     );
+  const membersPromise = shopping ? Promise.resolve([]) : getMembers(homeId);
+  membersPromise.catch(() => {});
   const result = await ensureOrganizationPeriod(db, homeId, tab);
   if (tab === 'tasks' && !result.error) {
     const penalties = await db.rpc('reconcile_community', { target: homeId });
@@ -99,7 +103,7 @@ export async function OrganizationPage({
   const [{ chores, rotations, instances, absences, lists, items, events }, members] =
     await Promise.all([
       readOrganizationRows(db, homeId, tab, from, through, { view, userId: user.id }),
-      shopping ? [] : getMembers(homeId),
+      membersPromise,
     ]);
   if ([chores, rotations, instances, absences, lists, items, events].some((r) => r.error))
     return loadError(t.loadError);
@@ -143,6 +147,7 @@ export async function OrganizationPage({
             <CreatePanel
               title={t.newTask}
               closeLabel={ui.closePanel}
+              presentation="sheet"
               id="create-task"
               defaultOpen={search.create === 'task'}
             >
@@ -268,6 +273,7 @@ export async function OrganizationPage({
           <CreatePanel
             title={t.absent}
             closeLabel={ui.closePanel}
+            presentation="sheet"
             id="create-absence"
             defaultOpen={search.create === 'absence'}
           >
@@ -354,6 +360,7 @@ export async function OrganizationPage({
           <CreatePanel
             title={t.newList}
             closeLabel={ui.closePanel}
+            presentation="sheet"
             id="create-list"
             defaultOpen={search.create === 'list'}
           >
