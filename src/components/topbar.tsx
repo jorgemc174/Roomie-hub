@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
 import { NotificationBell } from '@/features/notifications/inbox';
-import { getProfile, signedImage } from '@/lib/data';
+import { getMyHomes, getProfile, signedImage } from '@/lib/data';
 import { avatarInitials } from '@/lib/profile-validation';
 import { Brand } from './brand';
 import { AccountLink } from './account-navigation';
+import { HomeSwitcher } from './home-switcher';
 import type { Messages } from '@/lib/i18n/dictionaries';
 export async function Topbar({
   t,
@@ -15,15 +16,22 @@ export async function Topbar({
   homeId?: string;
   homeName?: string;
 }) {
-  const profile = await getProfile();
+  const [profile, homes] = await Promise.all([getProfile(), homeId ? getMyHomes() : []]);
   const image = await signedImage('avatars', profile.avatar_path);
   return (
     <header className="topbar">
       {homeId && homeName ? (
-        <Link className="workspace-identity" href={`/homes/${homeId}`}>
-          <span className="workspace-brand">{t.brand}</span>
-          <strong>{homeName}</strong>
-        </Link>
+        <HomeSwitcher
+          homeId={homeId}
+          homeName={homeName}
+          homes={homes}
+          labels={{
+            brand: t.brand,
+            switchHome: t.switchHome,
+            currentHome: t.currentHome,
+            manageHomes: t.manageHomes,
+          }}
+        />
       ) : (
         <Brand href="/homes" />
       )}

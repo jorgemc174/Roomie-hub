@@ -32,6 +32,12 @@ export const getHome = cache(async function getHome(id: string) {
   if (!data) notFound();
   return data as Home;
 });
+// Homes where the user is an active member (RLS), for the header selector.
+export const getMyHomes = cache(async function getMyHomes() {
+  const { db } = await requireUser();
+  const { data, error } = await db.from('homes').select('id,name').order('created_at');
+  return error ? [] : (data as Pick<Home, 'id' | 'name'>[]);
+});
 export const getMembers = cache(async function getMembers(id: string) {
   const { db } = await requireUser();
   const { data, error } = await db

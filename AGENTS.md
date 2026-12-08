@@ -8,7 +8,7 @@ Next.js estable App Router, React, TypeScript estricto, Tailwind CSS; Supabase A
 
 ## Reglas invariables
 
-- Un usuario puede pertenecer a varios pisos. Cambiar de piso desde Mis pisos, fuera del workspace. Datos y archivos aislados por RLS.
+- Un usuario puede pertenecer a varios pisos. Cambiar de piso desde Mis pisos o desde el selector de piso de la cabecera (PA 4359), que conserva la sección y enlaza a Mis pisos. Datos y archivos aislados por RLS.
 - El acceso a Mis pisos y Cerrar sesión está en Mi perfil, por petición del usuario. El logo del workspace vuelve al piso actual.
 - Todos los miembros activos tienen idénticos permisos: no admin/propietario/moderador. Solo borrar un piso con exactamente un miembro activo; comprobar con bloqueo transaccional.
 - Invitación permanente por código/enlace, entrada directa sin aprobación. Cualquier miembro regenera e invalida el código anterior.
