@@ -249,6 +249,7 @@ test('empty tasks, shopping and absences keep one creation entry in their destin
     const t = organizationMessages(locale);
     const ui = locale === 'es' ? es : en;
     let loadFails = false;
+    let fixture: Record<string, unknown[]> = {};
     const { OrganizationPage } = await component<{
       OrganizationPage: (props: {
         homeId: string;
@@ -270,6 +271,10 @@ test('empty tasks, shopping and absences keep one creation entry in their destin
         ShoppingListNameForm: () => null,
       },
       './task-navigation': { TaskNavigation },
+      '@/components/ui/saved-notice': {
+        SavedNotice: ({ children }: { children: ReactNode }) =>
+          createElement('div', { className: 'saved-notice' }, children),
+      },
       '@/components/section-disclosure': { SectionDisclosure },
       '@/features/expenses/messages': { expenseMessages: () => ({}) },
       'next/link': Link,
@@ -294,7 +299,7 @@ test('empty tasks, shopping and absences keep one creation entry in their destin
         readOrganizationRows: async () =>
           Object.fromEntries(
             ['chores', 'rotations', 'instances', 'absences', 'lists', 'items', 'events'].map(
-              (key) => [key, { data: [], error: null }],
+              (key) => [key, { data: fixture[key] ?? [], error: null }],
             ),
           ),
       },
@@ -330,5 +335,68 @@ test('empty tasks, shopping and absences keep one creation entry in their destin
     assert.ok(error.includes('role="alert"'));
     assert.ok(error.includes('href="/homes/test/community?tab=absences&amp;create=absence"'));
     assert.ok(error.includes('href="/homes/test/community?tab=tasks"'));
+    // PA 4274: after saving, the list shows a notice and the task's current name on
+    // open occurrences; completed ones keep the name they had (history).
+    loadFails = false;
+    const chore = {
+      id: 'c1',
+      name: 'Cocina a fondo',
+      active: true,
+      awaiting_assignment: false,
+      deleted_at: null,
+    };
+    const instance = {
+      chore_id: 'c1',
+      task_name: 'Cocina',
+      difficulty: 3,
+      assignee_id: 'me',
+      assignee_name: 'Ana',
+      assignment_blocked: false,
+      deadline_at: null,
+      cancelled_at: null,
+      cancellation_reason: null,
+      completed_by: null,
+      completed_by_name: null,
+    };
+    fixture = {
+      chores: [chore],
+      instances: [
+        {
+          ...instance,
+          id: 'open',
+          period_start: today,
+          period_end: today,
+          completed_at: null,
+        },
+        {
+          ...instance,
+          id: 'done',
+          period_start: today,
+          period_end: today,
+          completed_at: `${today}T08:00:00Z`,
+          completed_by_name: 'Ana',
+        },
+      ],
+    };
+    for (const savedKind of ['created', 'updated'] as const) {
+      const saved = renderToStaticMarkup(
+        await OrganizationPage({
+          homeId: 'test',
+          search: { tab: 'tasks', view: 'all', saved: 'c1', savedKind },
+        }),
+      );
+      const notice = saved.slice(saved.indexOf('class="saved-notice"'));
+      assert.ok(notice.includes(t[savedKind].replace('{name}', chore.name)));
+      assert.equal(notice.includes(t.updatedHelp), savedKind === 'updated');
+      const open = saved.slice(saved.indexOf('id="task-open"'));
+      const done = saved.slice(saved.indexOf('id="task-done"'));
+      assert.ok(open.slice(0, open.indexOf('</h3>')).includes('Cocina a fondo'));
+      assert.ok(done.slice(0, done.indexOf('</h3>')).endsWith('>Cocina'));
+    }
+    const unknown = renderToStaticMarkup(
+      await OrganizationPage({ homeId: 'test', search: { tab: 'tasks', saved: 'other' } }),
+    );
+    assert.ok(!unknown.includes('class="saved-notice"'));
+    fixture = {};
   }
 });

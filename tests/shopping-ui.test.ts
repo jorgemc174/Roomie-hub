@@ -57,6 +57,10 @@ async function shoppingPage(locale: 'es' | 'en', completed: boolean) {
     '@/components/ui/page-header': { PageHeader: () => null },
     './task-list': { TaskList: () => null },
     './task-navigation': { TaskNavigation: () => null },
+    '@/components/ui/saved-notice': {
+      SavedNotice: ({ children }: { children: ReactNode }) =>
+        createElement('div', { className: 'saved-notice' }, children),
+    },
     '@/components/section-disclosure': { SectionDisclosure: container },
     '@/features/expenses/messages': { expenseMessages: () => ({ shopping: 'expense' }) },
     'next/link': {

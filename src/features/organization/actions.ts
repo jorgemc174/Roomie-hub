@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { redirect, unstable_rethrow } from 'next/navigation';
-import { requireUser } from '@/lib/data';
+import { redirect, RedirectType, unstable_rethrow } from 'next/navigation';
+import { getMembers, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import type { ActionState } from '@/app/actions';
 import { organizationMessages } from './messages';
@@ -25,17 +25,31 @@ export async function organizationAction(
     let result: { error: { message: string; code?: string } | null };
     let success = t.saved;
     let createdList: string | undefined;
+    let savedChore: { id: string; kind: 'created' | 'updated' } | undefined;
     if (operation === 'save_chore') {
       const weight = Number(field(form, 'difficulty')),
         kind = field(form, 'recurrence'),
         n = Number(field(form, 'interval_count'));
       const anchor = field(form, 'anchor_date'),
-        mode = field(form, 'assignment_mode'),
         name = field(form, 'name'),
-        description = field(form, 'description');
-      const rotation = form.getAll('rotation').map(String);
+        description = field(form, 'description'),
+        first = field(form, 'first_assignee');
+      let mode = field(form, 'assignment_mode');
+      let rotation = form.getAll('rotation').map(String);
       const due = field(form, 'deadline') === 'on' ? Number(field(form, 'deadline_days')) : null;
+      // PA 4275: whitespace-only names never reach the database.
+      if (!name) return { error: t.nameRequired };
       if (!validDifficulty(weight)) return { error: t.difficultyRange };
+      // PA 4274: a new automatic task may name who goes first. The existing manual
+      // rotation expresses exactly that (first position, then the next eligible
+      // member), so the task is stored as a rotation of every active member.
+      if (!id && mode === 'automatic' && first) {
+        if (!uuid(first)) return { error: t.invalid };
+        const active = (await getMembers(homeId)).map((m) => m.user_id);
+        if (!active.includes(first)) return { error: t.invalid };
+        mode = 'manual';
+        rotation = [first, ...active.filter((u) => u !== first)];
+      }
       if (
         !validDate(anchor) ||
         !['daily', 'days', 'weekly', 'weeks', 'monthly'].includes(kind) ||
@@ -52,7 +66,7 @@ export async function organizationAction(
         (due !== null && (!Number.isInteger(due) || due < 0 || due > 365))
       )
         return { error: t.invalid };
-      result = await db.rpc('save_chore', {
+      const saved = await db.rpc('save_chore', {
         target: homeId,
         chore: id || null,
         task_name: name,
@@ -68,6 +82,10 @@ export async function organizationAction(
         due_time: field(form, 'deadline_time') || '20:00',
         due_timezone: field(form, 'deadline_timezone') || 'UTC',
       });
+      result = saved;
+      const savedId = typeof saved.data === 'string' ? saved.data : id;
+      if (!saved.error && uuid(savedId))
+        savedChore = { id: savedId, kind: id ? 'updated' : 'created' };
     } else if (operation === 'delete_chore') {
       if (!id || field(form, 'confirm') !== 'on') return { error: t.invalid };
       result = await db.rpc('delete_chore', { target: homeId, task: id });
@@ -183,6 +201,12 @@ export async function organizationAction(
       };
     }
     revalidatePath(`/homes/${homeId}`, 'layout');
+    // PA 4274: close the form and show the saved task in the full list with a notice.
+    if (savedChore)
+      redirect(
+        `/homes/${homeId}/community?tab=tasks&view=all&saved=${savedChore.id}&savedKind=${savedChore.kind}`,
+        RedirectType.replace,
+      );
     if (createdList && uuid(createdList))
       redirect(
         `/homes/${homeId}/expenses?tab=shopping&created=${createdList}#shopping-${createdList}`,

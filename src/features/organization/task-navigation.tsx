@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { SectionDisclosure } from '@/components/section-disclosure';
 import type { Locale } from '@/lib/i18n/dictionaries';
 import { organizationMessages } from './messages';
+import { TaskFilterForm } from './task-filter-form';
 
 export function TaskNavigation({
   homeId,
@@ -50,8 +51,9 @@ export function TaskNavigation({
             title={filterSummary ? `${t.filters} · ${filterSummary}` : t.filters}
             kind="filters"
           >
-            <form className="form" action={base} method="get">
+            <TaskFilterForm key={`${activeView}/${from}`} action={base}>
               <input type="hidden" name="tab" value="tasks" />
+              <p className="muted">{t.filterHelp}</p>
               <label>
                 {t.view}
                 <select name="view" defaultValue={activeView}>
@@ -66,10 +68,12 @@ export function TaskNavigation({
                 {t.from}
                 <input name="from" type="date" defaultValue={from} required />
               </label>
-              <button className="button secondary" type="submit">
-                {t.apply}
-              </button>
-            </form>
+              <noscript>
+                <button className="button secondary" type="submit">
+                  {t.apply}
+                </button>
+              </noscript>
+            </TaskFilterForm>
           </SectionDisclosure>
         )}
       </div>
