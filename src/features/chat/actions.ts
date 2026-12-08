@@ -88,6 +88,12 @@ export async function chatCommand(
         item: id,
         expected_version: v,
       });
+    else if (operation === 'pin')
+      result = await db.rpc('set_chat_pin', {
+        target: homeId,
+        item: id,
+        pinned: form.get('pinned') === 'true',
+      });
     else if (operation === 'reaction')
       result = await db.rpc('set_chat_reaction', {
         target: homeId,
@@ -100,18 +106,22 @@ export async function chatCommand(
     return { ok: id };
   } catch (e) {
     unstable_rethrow(e);
-    const message = (e as { message?: string }).message;
+    const { message, code } = e as { message?: string; code?: string };
     return {
       error:
-        message === 'rate_limited'
-          ? t.rate
-          : message === 'not_author'
-            ? t.author
-            : message === 'stale_version' || message === 'idempotency_conflict'
-              ? t.stale
-              : message?.startsWith('invalid_')
-                ? t.invalid
-                : t.error,
+        code === 'PGRST202' && operation === 'pin'
+          ? t.pinUnavailable
+          : message === 'pin_limit'
+            ? t.pinLimit
+            : message === 'rate_limited'
+              ? t.rate
+              : message === 'not_author'
+                ? t.author
+                : message === 'stale_version' || message === 'idempotency_conflict'
+                  ? t.stale
+                  : message?.startsWith('invalid_')
+                    ? t.invalid
+                    : t.error,
     };
   }
 }

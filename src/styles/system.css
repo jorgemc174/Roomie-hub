@@ -222,15 +222,206 @@ textarea {
   padding: var(--space-3);
   gap: var(--space-3);
 }
-.chat-shell.is-empty .ui-empty-state {
+.chat-shell.is-empty .chat-log .ui-empty-state {
   padding: var(--space-4);
   min-height: 0;
 }
-.chat-shell.is-empty .ui-empty-state .ui-state-icon {
+.chat-shell.is-empty .chat-log .ui-empty-state .ui-state-icon {
   display: none;
 }
 .chat-policy > summary {
   padding-block: var(--space-1);
+}
+/* Chat tabs (PA 4283) and pinned messages (PA 4288). */
+.chat-panel {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.chat-panel[hidden] {
+  display: none;
+}
+.chat-shell.is-empty .chat-panel {
+  gap: var(--space-3);
+}
+.chat-shell .chat-tabs button[role='tab'] {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-shell .chat-tabs button[role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--cta);
+  color: var(--ink);
+}
+.chat-shell .chat-tabs button[role='tab']:focus-visible {
+  outline-offset: -4px;
+}
+.chat-tab-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 20px;
+  text-align: center;
+}
+.chat-tabs button[aria-selected='true'] .chat-tab-count {
+  background: var(--mint);
+  color: var(--mint-ink);
+}
+.chat-pinned {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--amber-bar) 35%, var(--line));
+  border-inline-start: 4px solid var(--amber-bar);
+  border-radius: var(--radius-control);
+  background: var(--peach);
+  color: var(--ink);
+}
+.chat-pinned-icon {
+  margin-top: 2px;
+  color: var(--peach-ink);
+}
+.chat-pinned-body {
+  min-width: 0;
+}
+.chat-pinned-body strong {
+  color: var(--peach-ink);
+  font-size: 0.85rem;
+}
+.chat-pinned-body p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chat-pinned-actions {
+  grid-column: 1 / -1;
+}
+.chat-message.pinned {
+  border-inline-start: 4px solid var(--amber-bar);
+}
+.chat-message.highlighted {
+  outline: 3px solid var(--amber-bar);
+  outline-offset: 2px;
+}
+.chat-message:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.chat-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--peach);
+  color: var(--peach-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.chat-pins,
+.chat-files-grid,
+.chat-files-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-pin-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--amber-bar);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-pin-card header svg {
+  color: var(--peach-ink);
+}
+.chat-pin-card p {
+  margin: 0;
+}
+.chat-files-section {
+  display: grid;
+  gap: var(--space-3);
+}
+.chat-files-section h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.chat-files-grid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.chat-files-grid a {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.chat-files-grid img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.chat-files-grid small,
+.chat-files-list small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.chat-files-list a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.chat-files-list a > span {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chat-files-list strong {
+  overflow-wrap: anywhere;
+}
+.chat-files-list svg {
+  flex: 0 0 auto;
+  color: var(--accent);
 }
 .chat-composer textarea {
   resize: vertical;
@@ -238,6 +429,122 @@ textarea {
 .workspace-identity {
   min-height: 44px;
   align-content: center;
+}
+/* Header home selector (PA 4359): same chrome and elevation as the notification popover. */
+.home-switcher {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.home-switcher-trigger {
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.home-switcher-trigger:hover {
+  background: var(--raised);
+}
+.home-switcher-chevron {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform var(--motion-state);
+}
+.home-switcher-trigger[aria-expanded='true'] .home-switcher-chevron {
+  transform: rotate(180deg);
+}
+.home-switcher-panel {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + 10px);
+  z-index: 45;
+  width: min(22rem, calc(100vw - 32px));
+  max-height: min(72dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--chrome);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  animation: ui-popover-in 140ms var(--ease-out);
+}
+.home-switcher-title {
+  margin: 0;
+  padding: 6px 10px 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.home-switcher-panel ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-switcher-option,
+.home-switcher-manage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.home-switcher-option span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-switcher-option svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.home-switcher-option:hover,
+.home-switcher-manage:hover {
+  background: var(--surface);
+}
+.home-switcher-option[aria-current='page'] {
+  background: var(--mint);
+  font-weight: 600;
+}
+.home-switcher-option[aria-current='page'] svg {
+  color: var(--accent);
+}
+.home-switcher-option .home-switcher-check {
+  color: var(--accent);
+}
+.home-switcher-manage {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+@media (max-width: 700px) {
+  /* On phones the home name needs the room; the accessible name still says RoomieHub's selector. */
+  .home-switcher-trigger .workspace-brand {
+    display: none;
+  }
+  .home-switcher-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: calc(64px + env(safe-area-inset-top));
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-switcher-chevron {
+    transition: none;
+  }
 }
 .calendar-month-heading .button {
   min-width: 44px;
@@ -686,6 +993,177 @@ span.ui-spinner {
 }
 .profile-account-actions {
   gap: var(--space-3);
+}
+/* Mi perfil (PA 4280): identity, role and room per home, settings list and privacy. */
+.profile-card {
+  display: grid;
+  gap: var(--space-4);
+}
+.profile-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.profile-card .profile-card-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 1.35rem;
+  border: 2px solid var(--cta);
+}
+.profile-card-id {
+  min-width: 0;
+}
+.profile-card-id h2 {
+  margin: 0;
+  font-size: var(--text-section-title, 1.125rem);
+  overflow-wrap: anywhere;
+}
+.profile-card-id p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-card-section {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.profile-homes,
+.profile-settings ul,
+.profile-privacy ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-homes {
+  display: grid;
+  gap: var(--space-3);
+}
+.profile-home {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.profile-home-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.profile-home-title svg {
+  color: var(--accent);
+}
+.profile-home-title strong {
+  overflow-wrap: anywhere;
+}
+.profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.profile-facts dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.profile-facts dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.profile-facts dd small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.profile-settings,
+.profile-privacy {
+  display: grid;
+  gap: var(--space-3);
+}
+.profile-settings h2,
+.profile-panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-section-title, 1.125rem);
+}
+.profile-panel-title {
+  margin-bottom: var(--space-4);
+}
+.profile-privacy .profile-panel-title {
+  margin-bottom: 0;
+}
+.profile-panel-title svg {
+  color: var(--accent);
+}
+.profile-settings ul {
+  display: grid;
+}
+.profile-settings li + li {
+  border-top: 1px solid var(--line);
+}
+.profile-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-1);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+.profile-setting:hover {
+  background: var(--surface);
+}
+.profile-setting > svg:first-child {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+.profile-setting > svg:last-child {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.profile-setting span {
+  display: grid;
+  min-width: 0;
+}
+.profile-setting small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.profile-setting-logout {
+  padding-top: var(--space-3);
+}
+.profile-privacy li {
+  position: relative;
+  padding-inline-start: var(--space-6);
+  margin-bottom: var(--space-2);
+}
+.profile-privacy li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 0.6em;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--cta);
+}
+.profile-download .button {
+  justify-self: start;
+}
+#profile-language,
+#privacy {
+  scroll-margin-top: 96px;
 }
 .home-cover {
   aspect-ratio: 36 / 17;
@@ -1568,6 +2046,8 @@ button.topbar-action {
   gap: 8px;
 }
 .notification-popover-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: 600;
   font-size: 0.92rem;
   color: var(--ink);
@@ -1600,6 +2080,25 @@ button.topbar-action {
   font-weight: 600;
   color: var(--accent);
   cursor: pointer;
+}
+.notification-category {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--accent);
+}
+.notification-popover .notification-empty {
+  padding: var(--space-6) var(--space-4);
+  border: 0;
+  background: transparent;
+}
+.notification-popover .notification-empty h2 {
+  font-size: 1rem;
+}
+.notification-popover .notification-empty p {
+  font-size: 0.86rem;
+  color: var(--muted);
 }
 .notification-popover-foot {
   display: flex;
@@ -1767,6 +2266,7 @@ html[data-sheet-locks] body {
 @media (prefers-reduced-motion: reduce) {
   .nav-subtabs-popover,
   .notification-popover,
+  .home-switcher-panel,
   .ui-create-panel[data-presentation='sheet'][open] > .ui-create-body {
     animation: none;
   }

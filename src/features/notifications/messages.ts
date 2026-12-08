@@ -35,6 +35,23 @@ const es = {
   chat: 'Chat',
   viewAll: 'Ver todas',
   close: 'Cerrar',
+  emptyHint: 'Aquí verás los avisos de tareas, gastos, reservas, convivencia y chat de tus pisos.',
+  opening: 'Abriendo…',
+  category: 'Categoría',
+  events: {
+    chat_message: 'Hay un mensaje nuevo en el chat del piso.',
+    rating_received: 'Has recibido una valoración en Convivencia.',
+    punishment_created: 'Tienes un castigo pendiente de definir o cumplir.',
+    punishment_updated: 'Ha cambiado uno de tus castigos.',
+    task_assigned: 'Te han asignado una tarea.',
+    expense_added: 'Se ha registrado o cambiado un gasto en el que participas.',
+    settlement: 'Se ha registrado un pago entre compañeros.',
+    recurring_pending: 'Un gasto recurrente necesita que confirmes su importe.',
+    reservation_changed: 'Ha cambiado una reserva del piso.',
+    reservation_cancelled: 'Se ha cancelado una reserva.',
+    activity_cancelled: 'Se ha cancelado una actividad.',
+    activity_changed: 'Ha cambiado una actividad en la que participas.',
+  } as Record<string, string>,
 };
 const en: typeof es = {
   title: 'Notifications',
@@ -73,5 +90,23 @@ const en: typeof es = {
   chat: 'Chat',
   viewAll: 'View all',
   close: 'Close',
+  emptyHint:
+    'Task, expense, reservation, community and chat alerts from your homes will appear here.',
+  opening: 'Opening…',
+  category: 'Category',
+  events: {
+    chat_message: 'There is a new message in the home chat.',
+    rating_received: 'You received a rating in Community.',
+    punishment_created: 'You have a consequence to define or complete.',
+    punishment_updated: 'One of your consequences changed.',
+    task_assigned: 'A task was assigned to you.',
+    expense_added: 'An expense you share was added or changed.',
+    settlement: 'A payment between housemates was recorded.',
+    recurring_pending: 'A recurring expense needs its amount confirmed.',
+    reservation_changed: 'A home reservation changed.',
+    reservation_cancelled: 'A reservation was cancelled.',
+    activity_cancelled: 'An activity was cancelled.',
+    activity_changed: 'An activity you joined changed.',
+  },
 };
 export const notificationMessages = (locale: 'es' | 'en') => (locale === 'en' ? en : es);

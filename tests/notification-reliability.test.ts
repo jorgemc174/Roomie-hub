@@ -117,7 +117,7 @@ test('D2: bell and inbox share authenticated Realtime with cleanup and late-sess
     let effect: (() => void | (() => void)) | undefined;
     let resolveSession!: (v: unknown) => void;
     let changes: (() => void) | undefined, status: ((v: string) => void) | undefined;
-    let focus: (() => void) | undefined;
+    let focus: (() => void) | undefined, local: (() => void) | undefined;
     let removed = 0,
       refreshed = 0,
       authenticated = 0;
@@ -166,14 +166,16 @@ test('D2: bell and inbox share authenticated Realtime with cleanup and late-sess
       },
       {
         window: {
+          // Focus and the same-tab event announced after a local read (PA 4277).
           addEventListener: (name: string, fn: () => void) => {
-            assert.equal(name, 'focus');
-            focus = fn;
+            assert.ok(['focus', 'roomiehub:notices-changed'].includes(name));
+            if (name === 'focus') focus = fn;
+            else local = fn;
           },
           removeEventListener: (name: string, fn: () => void) => {
-            assert.equal(name, 'focus');
-            assert.equal(fn, focus);
-            focus = undefined;
+            assert.equal(fn, name === 'focus' ? focus : local);
+            if (name === 'focus') focus = undefined;
+            else local = undefined;
           },
         },
       },
@@ -197,13 +199,15 @@ test('D2: bell and inbox share authenticated Realtime with cleanup and late-sess
       changes!();
       status!('SUBSCRIBED');
       focus!();
-      assert.equal(refreshed, before + 3);
+      local!();
+      assert.equal(refreshed, before + 4);
       cleanup();
       assert.equal(removed, 1);
       assert.equal(focus, undefined);
+      assert.equal(local, undefined);
       changes!();
       status!('SUBSCRIBED');
-      assert.equal(refreshed, before + 3);
+      assert.equal(refreshed, before + 4);
     }
   }
   const inbox = await readFile('src/features/notifications/inbox.tsx', 'utf8');

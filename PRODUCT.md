@@ -22,7 +22,7 @@ Implementación existente: Next.js 16 App Router, React 19, TypeScript estricto,
 
 ## Operating Context
 
-Un usuario puede pertenecer a varios pisos. Acceso → Mis pisos → piso → cinco secciones: Inicio, Calendario, Gastos, Convivencia y Chat. Cambiar de piso y cerrar sesión se hace desde Mi perfil. El logo del workspace vuelve al piso actual. Perfil y Notificaciones conservan el contexto de origen.
+Un usuario puede pertenecer a varios pisos. Acceso → Mis pisos → piso → cinco secciones: Inicio, Calendario, Gastos, Convivencia y Chat. Se cambia de piso desde el selector de la cabecera o desde Mis pisos (accesible en Mi perfil), y se cierra sesión desde Mi perfil. El logo del workspace vuelve al piso actual. Perfil y Notificaciones conservan el contexto de origen.
 
 ## Capabilities and Constraints
 

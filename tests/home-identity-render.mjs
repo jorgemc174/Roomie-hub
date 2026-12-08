@@ -14,6 +14,7 @@ const stubs = {
   '@/lib/data': `export async function getProfile() { return globalThis.profile; }
     export async function getHome() { return globalThis.home; }
     export async function getMembers() { return globalThis.members; }
+    export async function getMyHomes() { return globalThis.myHomes; }
     export async function requireUser() { return { user: { id: 'self' }, db: { from() { return { select() { return this; }, eq() { return this; }, async single() { return { data: { code: 'test-only' } }; } }; } } }; }
     export async function signedImage(bucket, path) { globalThis.signedReads.push([bucket, path]); return path ? '/private-test-image.png' : null; }`,
   '@/lib/i18n/server': `export async function i18n() { return globalThis.locale; }`,
@@ -22,6 +23,11 @@ const stubs = {
   './navigation-hint': `export function NavigationHint() { return null; }`,
   './account-navigation': `export { default as AccountLink } from 'next/link';`,
   '@/features/notifications/inbox': `export function NotificationBell() { return null; }`,
+  // The header selector is a client component: memo keeps the resolver from calling its hooks.
+  './home-switcher': `import { memo } from 'react';
+    import { HomeSwitcher as Real } from ${JSON.stringify(path.resolve('src/components/home-switcher.tsx'))};
+    const Switcher = memo(Real);
+    export function HomeSwitcher(props) { return <Switcher {...props} />; }`,
   '@/components/action-form': `export function ActionForm({children}) { return <div>{children}</div>; }`,
   '@/app/actions': `export function homeAction() {}`,
   '@/features/expenses/actions': `export function financeAction() {}`,
@@ -113,6 +119,10 @@ try {
           profiles: { name: 'Ana López', avatar_path: null },
         },
       ];
+      globalThis.myHomes = [
+        { id: 'test', name: globalThis.home.name },
+        { id: 'other-home', name: 'Otro piso' },
+      ];
       globalThis.signedReads = [];
       const topbar = renderToStaticMarkup(
         await resolve(components.Topbar({ t, homeId: 'test', homeName: globalThis.home.name })),
@@ -140,6 +150,10 @@ try {
             await page.setContent(
               `<html lang="${locale}" data-theme="${theme}"><head><style>${css}</style></head><body><div class="app-shell"><aside class="sidebar">${renderToStaticMarkup(components.Navigation({ homeId: 'test', t }))}</aside><div class="workspace">${topbar}<main class="page">${html}</main></div></div></body></html>`,
             );
+            const selector = page.locator('.topbar .home-switcher-trigger');
+            await expect(selector).toBeVisible();
+            await expect(selector).toHaveAttribute('aria-expanded', 'false');
+            await expect(selector).toContainText(globalThis.home.name.slice(0, 10));
             const avatar = page.locator('.topbar-action .avatar');
             await expect(avatar).toBeVisible();
             if (!photo) await expect(avatar).toHaveText('MM');

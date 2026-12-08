@@ -102,6 +102,8 @@ export type Database = {
           joined_at: string;
           penalty_active_since: string | null;
           left_at: string | null;
+          /** 202612080011_member_room.sql; absent until that migration is applied. */
+          room?: string | null;
         },
         [
           {
@@ -148,6 +150,16 @@ export type Database = {
       };
       set_chat_reaction: {
         Args: { target: string; item: string; reaction: string; enabled: boolean };
+        Returns: undefined;
+      };
+      /** 202612080012_chat_pins.sql */
+      set_chat_pin: {
+        Args: { target: string; item: string; pinned: boolean };
+        Returns: undefined;
+      };
+      /** 202612080011_member_room.sql */
+      set_member_room: {
+        Args: { target: string; room_label: string };
         Returns: undefined;
       };
       authorize_chat_uploads: {
