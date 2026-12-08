@@ -237,7 +237,8 @@ test('Community SQL: ratings, anonymity, reversible allocations, punishments and
           [
             { threshold: 5, severity: 'light' },
             { threshold: 10, severity: 'heavy' },
-            { threshold: 15, severity: 'light' },
+            // 202612080020: the step between two graves alternates leve (5, 25…) and medio (15, 35…).
+            { threshold: 15, severity: 'medium' },
             { threshold: 20, severity: 'heavy' },
           ],
         );

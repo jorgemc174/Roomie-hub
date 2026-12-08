@@ -433,29 +433,33 @@ Registrar internamente la conversión.
 
 Los negativos no se reinician.
 
-En:
+Tres niveles: leve, medio y grave (detalle y migración en `docs/punishment-levels.md`).
 
-5, 15, 25, 35... negativos
-→ castigo leve.
-
-En:
+Automáticos, cada múltiplo de 5 negativos efectivos genera un castigo:
 
 10, 20, 30, 40...
-→ castigo fuerte.
+→ castigo grave (antes «fuerte»).
 
-Cada múltiplo de 5 genera un castigo.
+5, 25, 45...
+→ castigo leve.
+
+15, 35, 55...
+→ castigo medio.
+
+Además, cualquier miembro activo puede crear un castigo a mano para otro miembro activo,
+eligiendo el nivel y escribiendo la descripción.
 
 La app NO decide cuál es el castigo.
 
-Crea un castigo pendiente.
+El automático se crea pendiente y sin descripción.
 
-Los compañeros escriben el castigo y posteriormente alguien lo marca como completado.
+Los compañeros escriben el castigo (y pueden ajustar su nivel mientras está pendiente) y posteriormente alguien lo marca como completado.
 
 Campos:
 
 * usuario castigado
-* leve/fuerte
-* umbral
+* leve/medio/grave
+* origen: automático (con umbral) o manual (con autor)
 * descripción
 * pendiente/completado
 * fecha
