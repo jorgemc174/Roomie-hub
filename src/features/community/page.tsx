@@ -3,6 +3,7 @@ import { OptionsMenu } from '@/components/ui/options-menu';
 import { PageHeader } from '@/components/ui/page-header';
 import { SectionDisclosure } from '@/components/section-disclosure';
 import { EmptyState } from '@/components/ui/empty-state';
+import { SavedNotice } from '@/components/ui/saved-notice';
 import Link from 'next/link';
 import { getHome, getMembers, requireUser, signedImages } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
@@ -17,6 +18,7 @@ import {
   rankMembers,
   punishmentSuggestions,
   type AuthorLabel,
+  type Punishment,
   type PunishmentPreset,
   type RatingReason,
   type CommunityBalance,
@@ -65,7 +67,7 @@ export async function CommunityPage({
     return query;
   };
   const prefetchRatings = tab === 'points' && typeof search.person !== 'string';
-  const [{ reasons, punishments, redemptions, presets }, result, initialRatings] =
+  const [{ reasons, punishments, redemptions, presets, levels }, result, initialRatings] =
     await Promise.all([
       readCommunityRows(db, homeId, tab),
       db.rpc('community_balances', { target: homeId }),
@@ -166,8 +168,27 @@ export async function CommunityPage({
     ...(tab === 'points' && history ? [t.history] : []),
   ].join(' · ');
   const presetsHref = `${base}?tab=reasons#punishment-presets`;
-  const presetLevel = (value: 'light' | 'heavy' | null) =>
-    value === 'light' ? t.lightOnly : value === 'heavy' ? t.heavyOnly : t.anySeverity;
+  const presetLevel = (value: Punishment['severity'] | null) =>
+    value === 'light'
+      ? t.lightOnly
+      : value === 'medium'
+        ? t.mediumOnly
+        : value === 'heavy'
+          ? t.heavyOnly
+          : t.anySeverity;
+  // PA 4279: leve, medio y grave. 'heavy' is the stored code of «grave» (formerly «fuerte»).
+  const levelLabel = (value: Punishment['severity']) =>
+    value === 'heavy' ? t.heavy : value === 'medium' ? t.medium : t.light;
+  const levelSelect = (value: Punishment['severity'] = 'light') => (
+    <label>
+      {t.level}
+      <select name="severity" defaultValue={value} required>
+        <option value="light">{t.levelLight}</option>
+        <option value="medium">{t.levelMedium}</option>
+        <option value="heavy">{t.levelHeavy}</option>
+      </select>
+    </label>
+  );
   const presetFields = (preset?: PunishmentPreset) => (
     <>
       <label>
@@ -184,6 +205,9 @@ export async function CommunityPage({
         <select name="severity" defaultValue={preset?.severity ?? ''}>
           <option value="">{t.anySeverity}</option>
           <option value="light">{t.lightOnly}</option>
+          {(levels || preset?.severity === 'medium') && (
+            <option value="medium">{t.mediumOnly}</option>
+          )}
           <option value="heavy">{t.heavyOnly}</option>
         </select>
       </label>
@@ -200,6 +224,41 @@ export async function CommunityPage({
       {presetFields()}
     </CommunityForm>
   );
+  const createPunishment = () => (
+    <CommunityForm
+      homeId={homeId}
+      operation="punishment-config"
+      id={crypto.randomUUID()}
+      locale={locale}
+      label={t.save}
+    >
+      <label>
+        {t.punishedPerson}
+        <select name="person" required defaultValue={person}>
+          <option value="" disabled>
+            {t.choosePerson}
+          </option>
+          {balances
+            .filter((b) => b.active)
+            .map((b) => (
+              <option value={b.user_id} key={b.user_id}>
+                {b.user_name}
+              </option>
+            ))}
+        </select>
+      </label>
+      {levelSelect()}
+      <p className="muted">{t.levelHelp}</p>
+      <PunishmentDescription
+        locale={locale}
+        saved={punishmentSuggestions(presets ?? [], punishments, null)}
+        manageHref={presetsHref}
+        required
+      />
+    </CommunityForm>
+  );
+  const savedPunishment =
+    typeof search.saved === 'string' ? punishments.find((p) => p.id === search.saved) : undefined;
   const selectedPunishments = punishments.filter((p) => !person || p.user_id === person);
   const punishmentList = (done: boolean) => (
     <section className="stack">
@@ -214,10 +273,13 @@ export async function CommunityPage({
             <div className="section-heading options-heading">
               <h3>
                 {p.user_name} ·{' '}
-                <span className="badge punishment">
-                  {p.severity === 'heavy' ? t.heavy : t.light}
+                <span className={`badge punishment level-${p.severity}`}>
+                  {levelLabel(p.severity)}
                 </span>{' '}
-                · {t.threshold}: {number(p.threshold)} {t.negativesUnit}
+                ·{' '}
+                {p.origin === 'manual' || p.threshold === null
+                  ? t.manualBy.replace('{name}', p.created_by_name ?? '')
+                  : `${t.threshold}: ${number(p.threshold)} ${t.negativesUnit}`}
               </h3>
               {!done && p.description.trim() && (
                 <OptionsMenu label={`${p.user_name}: ${t.options}`}>
@@ -225,17 +287,19 @@ export async function CommunityPage({
                     <summary>{t.edit}</summary>
                     <CommunityForm
                       homeId={homeId}
-                      operation="punishment"
+                      operation={levels ? 'punishment-config' : 'punishment'}
                       id={p.id}
                       version={p.version}
                       locale={locale}
                       label={t.save}
                     >
+                      {levels && levelSelect(p.severity)}
                       <PunishmentDescription
                         locale={locale}
                         saved={punishmentSuggestions(presets ?? [], punishments, p.severity)}
                         manageHref={presetsHref}
                         defaultValue={p.description}
+                        required={levels}
                       />
                     </CommunityForm>
                   </details>
@@ -272,12 +336,13 @@ export async function CommunityPage({
                   <p className="muted">{t.define}</p>
                   <CommunityForm
                     homeId={homeId}
-                    operation="punishment"
+                    operation={levels ? 'punishment-config' : 'punishment'}
                     id={p.id}
                     version={p.version}
                     locale={locale}
                     label={t.save}
                   >
+                    {levels && levelSelect(p.severity)}
                     <PunishmentDescription
                       locale={locale}
                       saved={punishmentSuggestions(presets ?? [], punishments, p.severity)}
@@ -298,19 +363,38 @@ export async function CommunityPage({
         action={<CommunityOptions homeId={homeId} locale={locale} tab={tab} />}
       />
       <CommunityNav homeId={homeId} locale={locale} tab={tab} />
-      {tab === 'punishments' &&
-        (presets === null ? (
-          <p className="notice">{t.presetsMigration}</p>
-        ) : (
-          <CreatePanel
-            title={t.addPreset}
-            closeLabel={ui.closePanel}
-            presentation="sheet"
-            id="create-punishment-preset"
-          >
-            {createPreset()}
-          </CreatePanel>
-        ))}
+      {tab === 'punishments' && savedPunishment && (
+        <SavedNotice params={['saved']}>{t.punishmentCreated}</SavedNotice>
+      )}
+      {tab === 'punishments' && (
+        <div className="punishment-actions">
+          {levels ? (
+            <CreatePanel
+              key={savedPunishment?.id ?? 'create-punishment'}
+              title={t.createPunishment}
+              closeLabel={ui.closePanel}
+              presentation="sheet"
+              id="create-punishment"
+            >
+              {createPunishment()}
+            </CreatePanel>
+          ) : (
+            <p className="notice">{t.levelsMigration}</p>
+          )}
+          {presets === null ? (
+            <p className="notice">{t.presetsMigration}</p>
+          ) : (
+            <CreatePanel
+              title={t.addPreset}
+              closeLabel={ui.closePanel}
+              presentation="sheet"
+              id="create-punishment-preset"
+            >
+              {createPreset()}
+            </CreatePanel>
+          )}
+        </div>
+      )}
       {tab === 'points' && (
         <CreatePanel
           title={t.rate}

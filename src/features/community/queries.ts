@@ -19,12 +19,21 @@ async function readPresets(db: Pick<SupabaseClient<Database>, 'from'>, homeId: s
   return r.data;
 }
 
+// Levels and consequences by hand need migration 202612080020. An empty read of its column tells
+// whether it is applied; without it the tab keeps the previous behaviour.
+async function readLevels(db: Pick<SupabaseClient<Database>, 'from'>, homeId: string) {
+  const r = await db.from('punishments').select('origin').eq('home_id', homeId).limit(0);
+  if (r.error && ['42703', 'PGRST204'].includes(r.error.code)) return false;
+  if (r.error) throw r.error;
+  return true;
+}
+
 export async function readCommunityRows(
   db: Pick<SupabaseClient<Database>, 'from'>,
   homeId: string,
   tab: string,
 ) {
-  const [reasons, punishments, redemptions, presets] = await Promise.all([
+  const [reasons, punishments, redemptions, presets, levels] = await Promise.all([
     tab === 'points' || tab === 'reasons'
       ? calendarRows(
           db
@@ -57,6 +66,7 @@ export async function readCommunityRows(
         )
       : [],
     tab === 'punishments' || tab === 'reasons' ? readPresets(db, homeId) : [],
+    tab === 'punishments' || tab === 'reasons' ? readLevels(db, homeId) : false,
   ]);
-  return { reasons, punishments, redemptions, presets };
+  return { reasons, punishments, redemptions, presets, levels };
 }

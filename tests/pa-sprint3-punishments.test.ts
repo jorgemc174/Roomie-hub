@@ -10,7 +10,13 @@ test('PA 4279: consequences by hand with leve/medio/grave, configured and comple
   const { db, as, users, home, scalar } = await organizationDatabase();
   const [a, b, c, out] = users;
   const h = await home(3);
-  const configure = (id: string, version: number, person: string | null, level: string, notes: string) =>
+  const configure = (
+    id: string,
+    version: number,
+    person: string | null,
+    level: string,
+    notes: string,
+  ) =>
     scalar<string>('select public.configure_punishment($1,$2,$3,$4,$5,$6) v', [
       h,
       id,
@@ -32,21 +38,18 @@ test('PA 4279: consequences by hand with leve/medio/grave, configured and comple
   const manual = randomUUID();
   assert.equal(await configure(manual, 0, b, 'medium', '  Limpiar el horno  '), manual);
   assert.equal(await configure(manual, 0, b, 'medium', 'Limpiar el horno'), manual);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(await row(manual))),
-    {
-      user_id: b,
-      user_name: 'Bob',
-      threshold: null,
-      severity: 'medium',
-      description: 'Limpiar el horno',
-      origin: 'manual',
-      created_by: a,
-      created_by_name: 'Alice',
-      version: 1,
-      done: false,
-    },
-  );
+  assert.deepEqual(JSON.parse(JSON.stringify(await row(manual))), {
+    user_id: b,
+    user_name: 'Bob',
+    threshold: null,
+    severity: 'medium',
+    description: 'Limpiar el horno',
+    origin: 'manual',
+    created_by: a,
+    created_by_name: 'Alice',
+    version: 1,
+    done: false,
+  });
   // It counts in the member state (pending consequences of the ranking).
   assert.equal(
     await scalar<number>(
@@ -88,7 +91,9 @@ test('PA 4279: consequences by hand with leve/medio/grave, configured and comple
 });
 
 test('PA 4279: the migration keeps existing consequences and presets, and is idempotent', async () => {
-  const { db, as, users, home, scalar } = await organizationDatabase('202611260001_punishment_presets.sql');
+  const { db, as, users, home, scalar } = await organizationDatabase(
+    '202611260001_punishment_presets.sql',
+  );
   const [a, b] = users;
   const h = await home(2);
   await db.exec('reset role');
@@ -98,9 +103,14 @@ test('PA 4279: the migration keeps existing consequences and presets, and is ide
     [h, b],
   );
   await as(a);
-  await db.query("select public.save_punishment_preset($1,$2,0,'Barrer','heavy')", [h, randomUUID()]);
+  await db.query("select public.save_punishment_preset($1,$2,0,'Barrer','heavy')", [
+    h,
+    randomUUID(),
+  ]);
   const before = (
-    await db.query('select id,threshold,severity,description,version from public.punishments order by threshold')
+    await db.query(
+      'select id,threshold,severity,description,version from public.punishments order by threshold',
+    )
   ).rows;
   await db.exec('reset role');
   const sql = await readFile(MIGRATION, 'utf8');
@@ -108,14 +118,15 @@ test('PA 4279: the migration keeps existing consequences and presets, and is ide
   await db.exec(sql);
   assert.deepEqual(
     (
-      await db.query('select id,threshold,severity,description,version from public.punishments order by threshold')
+      await db.query(
+        'select id,threshold,severity,description,version from public.punishments order by threshold',
+      )
     ).rows,
     before,
   );
-  assert.deepEqual(
-    (await db.query('select distinct origin from public.punishments')).rows,
-    [{ origin: 'automatic' }],
-  );
+  assert.deepEqual((await db.query('select distinct origin from public.punishments')).rows, [
+    { origin: 'automatic' },
+  ]);
   // Presets accept «medio» once migrated; old ones are untouched.
   await as(a);
   await db.query("select public.save_punishment_preset($1,$2,0,'Sacar la basura','medium')", [
@@ -149,7 +160,11 @@ test('PA 4279: without the presets table the migration still applies', async () 
   const { db } = await organizationDatabase('202611250006_pa_task_assignment_notice.sql');
   await db.exec(await readFile(MIGRATION, 'utf8'));
   assert.equal(
-    (await db.query<{ v: string | null }>("select to_regclass('public.punishment_presets')::text v")).rows[0].v,
+    (
+      await db.query<{ v: string | null }>(
+        "select to_regclass('public.punishment_presets')::text v",
+      )
+    ).rows[0].v,
     null,
   );
   assert.equal(

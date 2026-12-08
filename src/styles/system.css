@@ -952,10 +952,10 @@ article.panel[id^='punishment-']:has(.badge.completed) {
   width: auto;
 }
 .community-ranking .ranking-points {
-  width: 4.5rem;
+  width: 6rem;
 }
 .community-ranking .ranking-pending {
-  width: 4.5rem;
+  width: 6rem;
 }
 .community-ranking th,
 .community-ranking td {
@@ -1079,10 +1079,13 @@ article.panel[id^='punishment-']:has(.badge.completed) {
     padding-inline: 6px;
   }
 }
+/* Very narrow phones: the avatar goes above the name so both stay visible (PA 4311). */
 @media (max-width: 360px) {
-  .ranking-member .avatar,
-  .ranking-avatar {
-    display: none;
+  .ranking-member {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding-block: 4px;
   }
 }
 
@@ -1867,4 +1870,167 @@ html[data-sheet-locks] body {
   flex: none;
   color: var(--muted);
   font-size: 0.8125rem;
+}
+
+/* PA 4279: leve, medio y grave se distinguen por color además del texto (pares AA del sistema). */
+.badge.punishment.level-light {
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+.badge.punishment.level-medium {
+  background: var(--peach);
+  color: var(--peach-ink);
+}
+.badge.punishment.level-heavy {
+  background: var(--rose);
+  color: var(--rose-ink);
+}
+.punishment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* Creating a consequence is the main action; the predefined list is secondary. */
+.organization .punishment-actions > #create-punishment-preset > summary,
+.organization .punishment-actions > #create-punishment-preset > summary:hover {
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* PA 4311: score under each name and a podium for the first three. */
+.ranking-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ranking-score,
+.podium-score {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ranking-score abbr,
+.podium-score abbr {
+  text-decoration: none;
+  font-weight: 500;
+}
+.ranking-avatar {
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.ranking-podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  /* Same height for every card; second and third start lower, so first is always on top
+     even when a long name needs more lines. */
+  align-items: stretch;
+}
+.ranking-podium.podium-count-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ranking-podium.podium-count-1 {
+  grid-template-columns: minmax(0, 14rem);
+  justify-content: center;
+}
+/* Classic podium: second, first, third. The list order (and reading order) stays 1, 2, 3. */
+.podium-2 {
+  order: 1;
+}
+.podium-1 {
+  order: 2;
+}
+.podium-3 {
+  order: 3;
+}
+.podium-place {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.podium-2,
+.podium-3 {
+  padding-top: 18px;
+}
+.podium-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  flex: 1;
+  padding: 14px 8px 12px;
+  text-align: center;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+.podium-1 .podium-member {
+  padding-block: 22px 16px;
+  background: color-mix(in srgb, var(--mint) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--cta) 45%, var(--line));
+}
+.podium-place.is-current .podium-member {
+  outline: 2px solid var(--lavender-ink);
+  outline-offset: -2px;
+}
+.podium-rank {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.podium-1 .podium-rank {
+  background: var(--cta);
+  border-color: transparent;
+  color: var(--on-cta);
+}
+.podium-member .podium-avatar {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  font-size: 0.9375rem;
+}
+.podium-1 .podium-member .podium-avatar {
+  width: 56px;
+  height: 56px;
+  flex-basis: 56px;
+  font-size: 1.125rem;
+}
+.podium-name {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.podium-score {
+  font-size: 0.9375rem;
+}
+@media (max-width: 360px) {
+  .podium-member {
+    padding-inline: 4px;
+  }
+  .podium-name {
+    font-size: 0.8125rem;
+  }
 }

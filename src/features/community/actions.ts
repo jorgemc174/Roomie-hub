@@ -1,11 +1,12 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { unstable_rethrow } from 'next/navigation';
+import { redirect, RedirectType, unstable_rethrow } from 'next/navigation';
 import { requireUser, getHome } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import type { ActionState } from '@/app/actions';
 import { communityMessages } from './messages';
 import { sanitizeRatingPhoto } from './photo';
+import { punishmentLevels } from './models';
 const field = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const uuid = (s: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -18,6 +19,7 @@ export async function communityAction(
   const { locale } = await i18n(),
     t = communityMessages(locale);
   let saved = false;
+  let created: string | undefined;
   try {
     const { db } = await requireUser();
     await getHome(homeId);
@@ -77,9 +79,27 @@ export async function communityAction(
         notes: field(form, 'description'),
         finish: field(form, 'finish') === 'on',
       });
-    else if (operation === 'preset') {
+    else if (operation === 'punishment-config') {
+      // PA 4279: create by hand (version 0, with person) or set level and description of a
+      // pending one. Needs migration 202612080020.
+      const level = field(form, 'severity'),
+        person = field(form, 'person'),
+        notes = field(form, 'description');
+      if (!(punishmentLevels as readonly string[]).includes(level)) return { error: t.invalid };
+      if (version === 0 && !uuid(person)) return { error: t.invalid };
+      if (!notes) return { error: t.descriptionRequired };
+      result = await db.rpc('configure_punishment', {
+        target: homeId,
+        item: id,
+        expected_version: version,
+        person: version === 0 ? person : null,
+        level,
+        notes,
+      });
+      if (!result.error && version === 0) created = id;
+    } else if (operation === 'preset') {
       const level = field(form, 'severity');
-      if (!['', 'light', 'heavy'].includes(level)) return { error: t.invalid };
+      if (!['', ...punishmentLevels].includes(level)) return { error: t.invalid };
       result = await db.rpc('save_punishment_preset', {
         target: homeId,
         item: id,
@@ -104,14 +124,12 @@ export async function communityAction(
         const prepared = await db.rpc('prepare_rating_photo', { target: homeId, item: id });
         if (prepared.error) throw prepared.error;
         path = prepared.data;
-        const uploaded = await db.storage
-          .from('rating-photos')
-          .upload(path, photo, {
-            contentType: 'image/webp',
-            cacheControl: '0',
-            headers: { 'cache-control': 'private, no-store, max-age=0' },
-            upsert: false,
-          });
+        const uploaded = await db.storage.from('rating-photos').upload(path, photo, {
+          contentType: 'image/webp',
+          cacheControl: '0',
+          headers: { 'cache-control': 'private, no-store, max-age=0' },
+          upsert: false,
+        });
         if (uploaded.error) throw uploaded.error;
       }
       // After a just-saved rating its version advanced, or an idempotent creation retry reused it.
@@ -138,6 +156,12 @@ export async function communityAction(
       }
     }
     revalidatePath(`/homes/${homeId}`, 'layout');
+    // A new consequence closes the sheet and is shown in the pending list with a notice.
+    if (created)
+      redirect(
+        `/homes/${homeId}/community?tab=punishments&saved=${created}#punishment-${created}`,
+        RedirectType.replace,
+      );
     return { success: t.saved };
   } catch (e) {
     unstable_rethrow(e);
@@ -146,7 +170,9 @@ export async function communityAction(
       revalidatePath(`/homes/${homeId}`, 'layout');
       return { error: t.partial };
     }
-    if (['PGRST202', 'PGRST205', '42P01'].includes(err.code ?? '')) return { error: t.migration };
+    if (['PGRST202', 'PGRST205', '42P01'].includes(err.code ?? ''))
+      return { error: operation === 'punishment-config' ? t.levelsMigration : t.migration };
+    if (err.message === 'completed_punishment') return { error: t.completedLocked };
     if (err.message === 'duplicate_preset') return { error: t.duplicatePreset };
     if (err.message === 'self_rating') return { error: t.self };
     if (err.message === 'locked_rating') return { error: t.locked };

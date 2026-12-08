@@ -23,7 +23,13 @@ export function PunishmentDescription({
   const hint = (s: SavedPunishment) =>
     [
       s.preset ? t.presets : null,
-      s.severity === 'heavy' ? t.heavy : s.severity === 'light' ? t.light : null,
+      s.severity === 'heavy'
+        ? t.heavy
+        : s.severity === 'medium'
+          ? t.medium
+          : s.severity === 'light'
+            ? t.light
+            : null,
       s.uses > 1 ? t.usedTimes.replace('{n}', String(s.uses)) : null,
     ]
       .filter(Boolean)

@@ -123,6 +123,8 @@ async function renderPage(
   rows: ReturnType<typeof punishment>[],
   presets: models.PunishmentPreset[] | null = [],
   tab = 'punishments',
+  levels = true,
+  search: Record<string, string> = {},
 ) {
   const balances = [balance(me, 'Jorge', 2), balance(other, 'Ana', 0)];
   const { CommunityPage } = await component<{
@@ -136,6 +138,10 @@ async function renderPage(
     '@/components/ui/page-header': { PageHeader },
     '@/components/section-disclosure': { SectionDisclosure },
     '@/components/ui/empty-state': { EmptyState },
+    '@/components/ui/saved-notice': {
+      SavedNotice: ({ children }: { children: ReactNode }) =>
+        createElement('div', { className: 'saved-notice' }, children),
+    },
     'next/link': { default: Link },
     '@/lib/data': {
       getHome: async () => ({ id: homeId, timezone: 'Europe/Madrid' }),
@@ -145,7 +151,13 @@ async function renderPage(
     },
     '@/lib/i18n/server': { i18n: async () => ({ locale, t: {} }) },
     './queries': {
-      readCommunityRows: async () => ({ reasons: [], punishments: rows, redemptions: [], presets }),
+      readCommunityRows: async () => ({
+        reasons: [],
+        punishments: rows,
+        redemptions: [],
+        presets,
+        levels,
+      }),
     },
     '@/features/calendar/logic': { formatInstant },
     './messages': { communityMessages },
@@ -156,7 +168,7 @@ async function renderPage(
     './models': models,
   });
   return renderToStaticMarkup(
-    createElement('div', null, await CommunityPage({ homeId, search: { tab } })),
+    createElement('div', null, await CommunityPage({ homeId, search: { tab, ...search } })),
   );
 }
 
@@ -429,4 +441,82 @@ test('suggestions put matching presets before history and never repeat a text', 
       { text: 'Pasear al perro', severity: 'light', uses: 1 },
     ],
   );
+});
+
+test('PA 4279: create by hand with leve/medio/grave, listed with type, description and state', async () => {
+  const manualId = 'cccccccc-0000-4000-8000-000000000001';
+  const manual = {
+    ...punishment(manualId, other, 5, 'Limpiar el horno'),
+    threshold: null,
+    severity: 'medium',
+    origin: 'manual',
+    created_by: me,
+    created_by_name: 'Jorge',
+  };
+  for (const locale of ['es', 'en'] as const) {
+    const t = communityMessages(locale);
+    const rows = [
+      punishment('aaaaaaaa-0000-4000-8000-000000000005', me, 5),
+      punishment('aaaaaaaa-0000-4000-8000-000000000010', me, 10, 'Limpiar el baño'),
+      manual as unknown as ReturnType<typeof punishment>,
+    ];
+    const html = await renderPage(locale, rows, [], 'punishments', true, { saved: manualId });
+    const card = (id: string) => {
+      const start = html.indexOf(`id="punishment-${id}"`);
+      return html.slice(start, html.indexOf('</article>', start));
+    };
+    // Main action: create, choosing person, type and description.
+    const createStart = html.indexOf('id="create-punishment"');
+    const create = html.slice(createStart, html.indexOf('</details>', createStart));
+    assert.ok(create.includes(t.createPunishment));
+    assert.ok(create.includes('data-operation="punishment-config"'));
+    assert.ok(create.includes('name="person"'));
+    assert.ok(create.includes('>Jorge</option>') && create.includes('>Ana</option>'));
+    for (const [value, label] of [
+      ['light', t.levelLight],
+      ['medium', t.levelMedium],
+      ['heavy', t.levelHeavy],
+    ])
+      assert.ok(create.includes(`value="${value}"`) && create.includes(`>${label}</option>`));
+    assert.ok(create.includes(t.levelHelp));
+    assert.ok(create.includes('name="description" maxLength="2000" required=""'));
+    // Each level is named and coloured; manual ones show their author instead of a threshold.
+    const manualCard = card(manualId);
+    assert.ok(manualCard.includes(`class="badge punishment level-medium">${t.medium}</span>`));
+    assert.ok(manualCard.includes(t.manualBy.replace('{name}', 'Jorge')));
+    assert.ok(!manualCard.includes(t.threshold));
+    assert.ok(manualCard.includes('Limpiar el horno'));
+    assert.ok(manualCard.includes(`>${t.pending}</p>`));
+    assert.ok(manualCard.includes(`<button>${t.finish}</button>`));
+    assert.ok(card('aaaaaaaa-0000-4000-8000-000000000005').includes(`level-light">${t.light}`));
+    const heavy = card('aaaaaaaa-0000-4000-8000-000000000010');
+    assert.ok(heavy.includes(`level-heavy">${t.heavy}`));
+    // Defining or editing a pending one also sets its type, preselected.
+    const define = card('aaaaaaaa-0000-4000-8000-000000000005');
+    assert.ok(define.includes('data-operation="punishment-config"'));
+    assert.ok(define.includes('<option value="light" selected="">'));
+    assert.ok(heavy.includes('<option value="heavy" selected="">'));
+    // After creating, a notice confirms it.
+    assert.ok(html.includes(`<div class="saved-notice">${t.punishmentCreated}</div>`));
+  }
+  assert.equal(communityMessages('es').heavy, 'Castigo grave');
+  assert.equal(communityMessages('en').heavy, 'Severe consequence');
+});
+
+test('PA 4279: without migration 202612080020 the tab explains it and keeps the old flow', async () => {
+  for (const locale of ['es', 'en'] as const) {
+    const t = communityMessages(locale);
+    const html = await renderPage(
+      locale,
+      [punishment('aaaaaaaa-0000-4000-8000-000000000005', me, 5)],
+      [],
+      'punishments',
+      false,
+    );
+    assert.ok(html.includes(t.levelsMigration));
+    assert.ok(!html.includes('punishment-config'));
+    assert.ok(!html.includes('value="medium"'));
+    assert.ok(html.includes('data-operation="punishment"'));
+    assert.ok(html.includes(t.addPreset));
+  }
 });

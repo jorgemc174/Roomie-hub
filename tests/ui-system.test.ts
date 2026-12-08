@@ -204,7 +204,7 @@ test('ranking table lists every active member once, ordered by negatives, positi
       }),
     );
     assert.ok(html.includes(`<caption class="sr-only">${t.ranking}</caption>`));
-    assert.ok(html.includes('aria-describedby="ranking-order"'));
+    assert.ok(html.includes('aria-describedby="ranking-order ranking-score"'));
     assert.ok(html.includes(t.rankingOrder));
     const head = html.slice(html.indexOf('<thead>'), html.indexOf('</thead>'));
     assert.equal((head.match(/scope="col"/g) ?? []).length, 5);
