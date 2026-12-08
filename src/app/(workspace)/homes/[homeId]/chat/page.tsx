@@ -1,4 +1,6 @@
 import { PageHeader } from '@/components/ui/page-header';
+import { SectionTabs } from '@/components/section-tabs';
+import { assistantMessages } from '@/features/assistant/messages';
 import { getHome, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { chatMessages } from '@/features/chat/messages';
@@ -15,6 +17,7 @@ export default async function ChatPageRoute({
   const [{ homeId }, query] = await Promise.all([params, searchParams]);
   const [{ db, user }, { locale }] = await Promise.all([requireUser(), i18n()]);
   const t = chatMessages(locale);
+  const a = assistantMessages(locale);
   const [home, { data, error }, pins, files] = await Promise.all([
     getHome(homeId),
     db.rpc('chat_page', { target: homeId }),
@@ -25,6 +28,13 @@ export default async function ChatPageRoute({
   return (
     <section className="stack">
       <PageHeader title={t.title} description={t.body} />
+      <SectionTabs
+        label={a.tabsLabel}
+        items={[
+          { href: `/homes/${homeId}/chat`, label: a.homeChatTab, current: true },
+          { href: `/homes/${homeId}/assistant`, label: a.assistantTab, current: false },
+        ]}
+      />
       {error ? (
         <p role="alert" className="notice error">
           {['PGRST202', '42P01'].includes(error.code) ? t.migration : t.error}
