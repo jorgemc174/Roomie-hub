@@ -22,6 +22,7 @@ import type {
 } from '@/features/expenses/models';
 // Schema contract for 202609150001_foundation.sql. Regenerate with Supabase CLI after migrations.
 import type { Home, Profile } from '../models';
+import type { AssistantMessage } from '@/features/assistant/models';
 import type {
   Chore,
   ChoreInstance,
@@ -50,6 +51,14 @@ export type Database = {
   public: {
     Tables: {
       chat_messages: Table<ChatMessage>;
+      assistant_messages: Table<
+        AssistantMessage & {
+          home_id: string;
+          user_id: string;
+          request_id: string | null;
+          updated_at: string;
+        }
+      >;
       chat_attachments: Table<ChatAttachment>;
       chat_reactions: Table<ChatReaction>;
       notifications: Table<Notice>;
@@ -484,6 +493,31 @@ export type Database = {
         Returns: string;
       };
       create_home: { Args: { home_name: string; home_currency?: string }; Returns: string };
+      assistant_post_message: {
+        Args: { target: string; request: string; message_body: string };
+        Returns: Json;
+      };
+      assistant_save_reply: {
+        Args: {
+          target: string;
+          question: string;
+          reply_body: string;
+          reply_kind?: string;
+          action_proposal?: Json | null;
+        };
+        Returns: string;
+      };
+      assistant_claim_proposal: { Args: { target: string; item: string }; Returns: Json | null };
+      assistant_finish_proposal: {
+        Args: {
+          target: string;
+          item: string;
+          outcome: string;
+          outcome_detail?: Json | null;
+          note?: string | null;
+        };
+        Returns: undefined;
+      };
       preview_invitation: {
         Args: { invite_code: string };
         Returns: { home_id: string; home_name: string; already_member: boolean }[];

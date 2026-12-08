@@ -1,0 +1,145 @@
+/* UT 381 · Asistente IA. Reutiliza chat-shell/chat-log/chat-message/chat-composer y los tokens
+   semánticos de globals.css; aquí solo lo propio del asistente (sugerencias, tarjeta de propuesta). */
+.assistant-suggestions {
+  display: flex;
+  gap: var(--space-2, 8px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-block: 2px;
+  scrollbar-width: thin;
+}
+.chat-shell .assistant-suggestions button {
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.assistant-unconfigured {
+  display: grid;
+  gap: 4px;
+  background: var(--peach);
+  color: var(--peach-ink);
+}
+.chat-shell .assistant-message {
+  background: var(--raised);
+  box-shadow: var(--shadow-card);
+}
+.chat-shell .assistant-message.is-error {
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+}
+.chat-shell .assistant-message.is-result {
+  border-inline-start: 4px solid var(--cta);
+}
+.chat-shell .assistant-message.is-thinking .chat-text,
+.chat-shell .chat-message.is-sending {
+  color: var(--muted);
+}
+.assistant-badge.badge {
+  background: var(--mint);
+  color: var(--mint-ink);
+}
+.chat-message header.row {
+  margin-bottom: 6px;
+}
+.assistant-proposal {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.assistant-proposal h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.assistant-proposal ul {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+  display: grid;
+  gap: 4px;
+}
+.assistant-proposal .assistant-links {
+  list-style: none;
+  padding: 0;
+}
+.assistant-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+/* `.row > button:not(.button)` (globals) iguala la especificidad de `.chat-shell button.primary` y va
+   después: se reafirma el botón principal de la tarjeta de confirmación. */
+.chat-shell .assistant-proposal .row > button.primary {
+  background: var(--cta);
+  color: var(--on-cta);
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: var(--cta-glow);
+}
+.chat-shell .assistant-proposal .row > button:disabled {
+  opacity: 0.5;
+}
+.assistant-status {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.assistant-status.is-confirmed {
+  color: var(--mint-ink);
+}
+.assistant-status.is-failed {
+  color: var(--danger);
+}
+.assistant-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.assistant-input-row textarea {
+  flex: 1 1 auto;
+  min-height: 52px;
+  font-size: 1rem;
+}
+.chat-shell .assistant-input-row button.primary {
+  flex: 0 0 auto;
+  width: auto;
+}
+.assistant-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.2em;
+}
+.assistant-hint.is-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+.assistant-footnote {
+  line-height: 1.45;
+}
+.chat-shell.is-empty .assistant-log {
+  overflow: visible;
+}
+@media (max-width: 400px) {
+  .assistant-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .assistant-input-row textarea {
+    min-height: 84px;
+  }
+  .chat-shell .assistant-input-row button.primary {
+    width: 100%;
+  }
+  .assistant-proposal {
+    padding: 12px;
+  }
+}
