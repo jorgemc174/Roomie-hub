@@ -60,3 +60,41 @@ export function noticeHref(
     return `/homes/${n.home_id}/community?tab=punishments#punishment-${n.source_id}`;
   return n.target_url;
 }
+
+// Older notices store a generic body; show what the event means instead.
+const genericBodies = new Set([
+  'Abre RoomieHub para ver los detalles.',
+  'Open RoomieHub to view the details.',
+]);
+export function noticeSummary(
+  n: Pick<Notice, 'body' | 'event_type'>,
+  events: Record<string, string>,
+) {
+  if (n.body && !genericBodies.has(n.body)) return n.body;
+  return events[n.event_type] ?? '';
+}
+
+const relativeSteps: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['minute', 60],
+  ['hour', 60 * 60],
+  ['day', 60 * 60 * 24],
+];
+// Relative for the last week ("hace 5 min", "ayer"); absolute date afterwards.
+export function noticeTime(value: string, locale: 'es' | 'en', now = Date.now()) {
+  const date = new Date(value);
+  const absolute = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+  const seconds = Math.round((date.getTime() - now) / 1000);
+  const past = -seconds;
+  if (!Number.isFinite(past) || past < -60 || past >= 7 * 24 * 60 * 60)
+    return { label: absolute, absolute };
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'long' });
+  if (past < 60) return { label: rtf.format(0, 'second'), absolute };
+  let unit: Intl.RelativeTimeFormatUnit = 'minute',
+    size = 60;
+  for (const [candidate, length] of relativeSteps)
+    if (past >= length) [unit, size] = [candidate, length];
+  return { label: rtf.format(-Math.floor(past / size), unit), absolute };
+}

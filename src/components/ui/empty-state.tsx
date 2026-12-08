@@ -5,14 +5,16 @@ export function EmptyState({
   description,
   action,
   icon,
+  className,
 }: {
+  className?: string;
   title: string;
   description?: string;
   action?: ReactNode;
   icon?: ReactNode;
 }) {
   return (
-    <section className="ui-empty-state">
+    <section className={className ? `ui-empty-state ${className}` : 'ui-empty-state'}>
       <span className="ui-state-icon" aria-hidden="true">
         {icon ?? <Inbox size={24} />}
       </span>

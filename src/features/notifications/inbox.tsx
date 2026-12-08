@@ -3,15 +3,101 @@ import Link from 'next/link';
 import { AccountLink } from '@/components/account-navigation';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Feedback } from '@/components/ui/feedback';
-import { Bell, LoaderCircle, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  Bell,
+  BellOff,
+  CalendarClock,
+  CalendarHeart,
+  ListChecks,
+  LoaderCircle,
+  MessageCircle,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import type { Locale } from '@/lib/i18n/dictionaries';
 import { browserClient } from '@/lib/supabase/browser';
 import { useLocale } from '@/lib/i18n/provider';
 import { safeNext } from '@/lib/validation';
 import { readNotices } from './actions';
 import { notificationMessages } from './messages';
-import { noticeHref, type Notice } from './models';
-import { useNoticesRealtime } from './realtime';
+import {
+  noticeHref,
+  noticeSummary,
+  noticeTime,
+  type Notice,
+  type NotificationCategory,
+} from './models';
+import { announceNoticesChanged, useNoticesRealtime } from './realtime';
+
+const categoryIcons = {
+  tasks: ListChecks,
+  reservations: CalendarClock,
+  activities: CalendarHeart,
+  expenses: Wallet,
+  community: Users,
+  chat: MessageCircle,
+} satisfies Record<NotificationCategory, typeof Bell>;
+
+function NoticeIcon({ category, label }: { category: NotificationCategory; label: string }) {
+  const Icon = categoryIcons[category] ?? Bell;
+  return (
+    <span className="notification-category" title={label}>
+      <Icon size={16} aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+function NoticeTime({ value, locale }: { value: string; locale: Locale }) {
+  const { label, absolute } = noticeTime(value, locale);
+  return (
+    <time dateTime={value} title={absolute} suppressHydrationWarning>
+      {label}
+    </time>
+  );
+}
+
+const plainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+// Marks the notice read before navigating; a slow network never blocks the navigation.
+function markOpened(id: string) {
+  return Promise.race([
+    readNotices(id).catch(() => false),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
+  ]);
+}
+
+/** Opening an unread notice marks it read (PA 4277) and then follows its link. */
+function useOpenNotice(markLocal: (id: string) => void, onLeave?: () => void) {
+  const router = useRouter();
+  const [opening, setOpening] = useState<string | null>(null);
+  const openNotice = (event: MouseEvent<HTMLAnchorElement>, n: Notice) => {
+    if (n.read_at) {
+      onLeave?.();
+      return;
+    }
+    if (!plainClick(event)) {
+      markLocal(n.id);
+      void markOpened(n.id).then(announceNoticesChanged);
+      return;
+    }
+    event.preventDefault();
+    if (opening) return;
+    setOpening(n.id);
+    markLocal(n.id);
+    void markOpened(n.id).then(() => {
+      setOpening(null);
+      onLeave?.();
+      announceNoticesChanged();
+      router.push(safeNext(noticeHref(n)));
+    });
+  };
+  return { opening, openNotice };
+}
 export function NotificationBell() {
   const locale = useLocale(),
     t = notificationMessages(locale),
@@ -86,6 +172,7 @@ export function NotificationBell() {
     setError('');
     try {
       if (!navigator.onLine || !(await readNotices(id))) throw new Error();
+      announceNoticesChanged();
       await Promise.all([loadLatest(), refresh()]);
     } catch {
       setError(t.error);
@@ -93,6 +180,14 @@ export function NotificationBell() {
       setBusy(false);
     }
   }
+  const { opening, openNotice } = useOpenNotice(
+    (id) => {
+      const readAt = new Date().toISOString();
+      setItems((rows) => rows.map((r) => (r.id === id ? { ...r, read_at: readAt } : r)));
+      setCount((value) => Math.max(0, value - 1));
+    },
+    () => setOpen(false),
+  );
 
   return (
     <div className="notification-bell-wrap" ref={wrapRef}>
@@ -154,34 +249,44 @@ export function NotificationBell() {
               </p>
             )}
             {error && <Feedback kind="error">{error}</Feedback>}
-            {!loading && !items.length && !error && <p className="muted">{t.empty}</p>}
+            {!loading && !items.length && !error && (
+              <EmptyState
+                className="notification-empty"
+                title={t.empty}
+                description={t.emptyHint}
+                icon={<BellOff size={24} />}
+              />
+            )}
             {items.map((n) => (
               <article
                 key={n.id}
                 className={`notification-popover-item${!n.read_at ? ' unread' : ''}`}
+                aria-busy={opening === n.id}
               >
                 <div className="notification-popover-row">
+                  <NoticeIcon category={n.category} label={t[n.category]} />
                   <Link
                     href={safeNext(noticeHref(n))}
                     className="notification-popover-title"
-                    onClick={() => setOpen(false)}
+                    onClick={(event) => openNotice(event, n)}
                   >
                     {n.title}
                   </Link>
                   {!n.read_at && (
-                    <span className="unread-dot" aria-label={t.unread}>
+                    <span className="unread-dot" role="img" aria-label={t.unread}>
                       ●
                     </span>
                   )}
                 </div>
-                {n.body && <p className="notification-popover-body">{n.body}</p>}
+                {noticeSummary(n, t.events) && (
+                  <p className="notification-popover-body">{noticeSummary(n, t.events)}</p>
+                )}
                 <div className="notification-popover-meta">
-                  <time dateTime={n.created_at}>
-                    {new Intl.DateTimeFormat(locale, {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    }).format(new Date(n.created_at))}
-                  </time>
+                  {opening === n.id ? (
+                    <span role="status">{t.opening}</span>
+                  ) : (
+                    <NoticeTime value={n.created_at} locale={locale} />
+                  )}
                   {!n.read_at && (
                     <button
                       type="button"
@@ -254,6 +359,7 @@ export function Inbox({ initial }: { initial: Notice[] }) {
     setError('');
     try {
       if (!navigator.onLine || !(await readNotices(id))) throw new Error();
+      announceNoticesChanged();
       await load(cursor);
     } catch {
       setError(t.error);
@@ -261,22 +367,31 @@ export function Inbox({ initial }: { initial: Notice[] }) {
       setPending(false);
     }
   }
+  const { opening, openNotice } = useOpenNotice((id) => {
+    const readAt = new Date().toISOString();
+    setRows((list) => list.map((r) => (r.id === id ? { ...r, read_at: readAt } : r)));
+  });
+  const empty = !rows.length && !cursor;
   return (
     <div className="stack" aria-busy={pending}>
       <div className="notification-toolbar">
         <AccountLink className="button secondary" href="/notifications/preferences">
           {t.preferences}
         </AccountLink>
-        <button
-          className="button secondary"
-          disabled={pending || !rows.some((n) => !n.read_at)}
-          onClick={() => void mark()}
-        >
-          {t.all}
-        </button>
-        <button className="button secondary" disabled={pending} onClick={() => void load(null)}>
-          {t.recent}
-        </button>
+        {!empty && (
+          <>
+            <button
+              className="button secondary"
+              disabled={pending || !rows.some((n) => !n.read_at)}
+              onClick={() => void mark()}
+            >
+              {t.all}
+            </button>
+            <button className="button secondary" disabled={pending} onClick={() => void load(null)}>
+              {t.recent}
+            </button>
+          </>
+        )}
       </div>
       {pending && (
         <p className="ui-inline-loading" role="status">
@@ -285,24 +400,34 @@ export function Inbox({ initial }: { initial: Notice[] }) {
         </p>
       )}
       {error && <Feedback kind="error">{error}</Feedback>}
-      {!rows.length && !pending && <EmptyState title={t.empty} icon={<Bell size={24} />} />}
+      {!rows.length && !pending && (
+        <EmptyState title={t.empty} description={t.emptyHint} icon={<BellOff size={24} />} />
+      )}
       {rows.map((n) => (
-        <article key={n.id} className={`panel notification-card ${!n.read_at ? 'unread' : ''}`}>
+        <article
+          key={n.id}
+          className={`panel notification-card ${!n.read_at ? 'unread' : ''}`}
+          aria-busy={opening === n.id}
+        >
           <h2>
-            <Link href={safeNext(noticeHref(n))}>{n.title}</Link>
+            <NoticeIcon category={n.category} label={t[n.category]} />
+            <Link href={safeNext(noticeHref(n))} onClick={(event) => openNotice(event, n)}>
+              {n.title}
+            </Link>
             {!n.read_at && (
-              <span className="unread-dot" aria-label={t.unread}>
-                {' '}
+              <span className="unread-dot" role="img" aria-label={t.unread}>
                 ●
               </span>
             )}
           </h2>
-          <p>{n.body}</p>
-          <time dateTime={n.created_at}>
-            {new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
-              new Date(n.created_at),
-            )}
-          </time>
+          {noticeSummary(n, t.events) && <p>{noticeSummary(n, t.events)}</p>}
+          {opening === n.id ? (
+            <span className="muted text-sm" role="status">
+              {t.opening}
+            </span>
+          ) : (
+            <NoticeTime value={n.created_at} locale={locale} />
+          )}
           {!n.read_at && (
             <button className="button secondary" disabled={pending} onClick={() => void mark(n.id)}>
               {t.read}
@@ -310,13 +435,15 @@ export function Inbox({ initial }: { initial: Notice[] }) {
           )}
         </article>
       ))}
-      <button
-        className="button secondary"
-        disabled={pending || rows.length < 50}
-        onClick={() => void load(rows.at(-1) ?? null)}
-      >
-        {t.older}
-      </button>
+      {!empty && (
+        <button
+          className="button secondary"
+          disabled={pending || rows.length < 50}
+          onClick={() => void load(rows.at(-1) ?? null)}
+        >
+          {t.older}
+        </button>
+      )}
     </div>
   );
 }

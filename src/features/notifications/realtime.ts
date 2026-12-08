@@ -2,6 +2,12 @@
 import { useEffect } from 'react';
 import { browserClient } from '@/lib/supabase/browser';
 
+const localEvent = 'roomiehub:notices-changed';
+// Lets the bell and the inbox page resync at once after a local read, before Realtime echoes it.
+export function announceNoticesChanged() {
+  window.dispatchEvent(new Event(localEvent));
+}
+
 // Both the bell and the visible inbox refresh through RLS, including on reconnect.
 export function useNoticesRealtime(refresh: () => Promise<void>) {
   useEffect(() => {
@@ -39,9 +45,11 @@ export function useNoticesRealtime(refresh: () => Promise<void>) {
     };
     void connect().catch(() => {});
     window.addEventListener('focus', update);
+    window.addEventListener(localEvent, update);
     return () => {
       disposed = true;
       window.removeEventListener('focus', update);
+      window.removeEventListener(localEvent, update);
       if (channel) void db.removeChannel(channel);
     };
   }, [refresh]);
