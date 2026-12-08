@@ -2552,8 +2552,21 @@ html[data-sheet-locks] body {
   align-items: center;
   padding-bottom: 0;
 }
-.chat-page > .ui-page-header .actions {
-  flex-shrink: 0;
+.chat-page > .ui-page-header > div {
+  flex: 1;
+  min-width: 0;
+}
+.chat-page > .ui-page-header h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-page > .ui-page-header > .actions {
+  width: auto;
+  flex: 0 0 auto;
+}
+.chat-page > .ui-page-header > .actions .button {
+  flex: 0 0 auto;
 }
 .chat-assistant-link {
   display: inline-flex;
@@ -3251,7 +3264,7 @@ html[data-sheet-locks] body {
 }
 @media (max-width: 700px) {
   .chat-page {
-    --chat-offset: 292px;
+    --chat-offset: 258px;
   }
   .chat-page > .ui-page-header h1 {
     font-size: 1.5rem;
