@@ -202,7 +202,7 @@ export function ProfileForm({
         </label>
       )}
       <div className="form-row">
-        <label>
+        <label id="profile-language">
           {t.language}
           <select
             name="locale"
