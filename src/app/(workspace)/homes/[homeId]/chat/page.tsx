@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/ui/page-header';
-import { SectionTabs } from '@/components/section-tabs';
+import Link from 'next/link';
+import { Sparkles } from 'lucide-react';
 import { assistantMessages } from '@/features/assistant/messages';
 import { getHome, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
@@ -26,14 +27,18 @@ export default async function ChatPageRoute({
   ]);
   const tab = chatTabs.find((x) => x === query.tab) ?? ('messages' satisfies ChatTab);
   return (
-    <section className="stack">
-      <PageHeader title={t.title} description={t.body} />
-      <SectionTabs
-        label={a.tabsLabel}
-        items={[
-          { href: `/homes/${homeId}/chat`, label: a.homeChatTab, current: true },
-          { href: `/homes/${homeId}/assistant`, label: a.assistantTab, current: false },
-        ]}
+    <section className="stack chat-page">
+      <PageHeader
+        title={t.title}
+        action={
+          <Link
+            className="button secondary chat-assistant-link"
+            href={`/homes/${homeId}/assistant`}
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            {a.assistantTab}
+          </Link>
+        }
       />
       {error ? (
         <p role="alert" className="notice error">

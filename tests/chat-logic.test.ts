@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { textParts, safeLink, attachmentName } from '../src/features/chat/logic';
+import {
+  textParts,
+  safeLink,
+  attachmentName,
+  chatLayout,
+  dayKey,
+  dayLabel,
+  authorTone,
+} from '../src/features/chat/logic';
 import { sanitizeChatFile } from '../src/features/chat/files';
 import {
   deliveryPayload,
@@ -139,4 +147,36 @@ test('email adapter calls provider with stable idempotency and minimal anonymous
     'retry',
   );
   assert.equal(deliveryPayload({ ...delivery, url: '//evil.test' }).url, '/homes');
+});
+
+test('chat layout: day separators in the home time zone and 5-minute author groups', () => {
+  const m = (author_user_id: string, created_at: string) => ({ author_user_id, created_at });
+  const rows = chatLayout(
+    [
+      m('a', '2026-12-07T22:50:00Z'), // 23:50 Madrid, 7 Dec
+      m('a', '2026-12-07T22:54:00Z'), // same group
+      m('a', '2026-12-07T23:01:00Z'), // 00:01 Madrid, 8 Dec: new day breaks the group
+      m('b', '2026-12-07T23:02:00Z'),
+      m('b', '2026-12-07T23:20:00Z'), // >5 min: new group
+    ],
+    'Europe/Madrid',
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.day, r.newDay, r.first, r.last]),
+    [
+      ['2026-12-07', true, true, false],
+      ['2026-12-07', false, false, true],
+      ['2026-12-08', true, true, true],
+      ['2026-12-08', false, true, true],
+      ['2026-12-08', false, true, true],
+    ],
+  );
+  assert.equal(dayKey('2026-12-07T23:30:00Z', 'Europe/Madrid'), '2026-12-08');
+  assert.equal(dayLabel('2026-12-08', '2026-12-08', 'es'), 'Hoy');
+  assert.equal(dayLabel('2026-12-07', '2026-12-08', 'en'), 'Yesterday');
+  assert.equal(dayLabel('2026-12-04', '2026-12-08', 'es'), 'Viernes');
+  assert.equal(dayLabel('2026-11-20', '2026-12-08', 'es'), '20 de noviembre');
+  assert.equal(dayLabel('2025-11-20', '2026-12-08', 'es'), '20 de noviembre de 2025');
+  assert.equal(authorTone('user-1'), authorTone('user-1'));
+  assert.ok(authorTone('x') >= 0 && authorTone('x') < 6);
 });

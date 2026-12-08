@@ -55,6 +55,13 @@ const es = {
   images: 'Imágenes',
   documents: 'Documentos',
   attachmentOnly: 'Mensaje con archivos adjuntos',
+  placeholder: 'Escribe un mensaje',
+  copy: 'Copiar texto',
+  copied: 'Texto copiado',
+  toBottom: 'Ir al último mensaje',
+  removeFile: 'Quitar',
+  photo: 'Foto',
+  swipeHint: 'Desliza un mensaje a la derecha para responder; mantén pulsado para ver opciones.',
 };
 const en: typeof es = {
   title: 'Home chat',
@@ -112,5 +119,12 @@ const en: typeof es = {
   images: 'Images',
   documents: 'Documents',
   attachmentOnly: 'Message with attachments',
+  placeholder: 'Type a message',
+  copy: 'Copy text',
+  copied: 'Text copied',
+  toBottom: 'Go to latest message',
+  removeFile: 'Remove',
+  photo: 'Photo',
+  swipeHint: 'Swipe a message right to reply; long-press it for options.',
 };
 export const chatMessages = (locale: 'es' | 'en') => (locale === 'en' ? en : es);

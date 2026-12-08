@@ -1,9 +1,24 @@
 'use client';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Download, FileText, MessageCircle, Paperclip, Pin } from 'lucide-react';
 import {
+  Ban,
+  Check,
+  ChevronsDown,
+  Download,
+  FileText,
+  ImageIcon,
+  MessageCircle,
+  Paperclip,
+  Pin,
+  Reply,
+  SendHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  Fragment,
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useCallback,
   useId,
@@ -14,7 +29,7 @@ import { browserClient } from '@/lib/supabase/browser';
 import { useLocale } from '@/lib/i18n/provider';
 import { chatMessages } from './messages';
 import { chatCommand } from './actions';
-import { textParts } from './logic';
+import { authorTone, chatLayout, dayKey, dayLabel, textParts } from './logic';
 import { type ChatPage, type ChatMessage, type ChatTab } from './models';
 import { MessageActions } from './message-actions';
 import { loadFiles, loadPins, type PinnedMessage, type SharedFile } from './extras';
@@ -72,7 +87,9 @@ export function Chat({
     [pins, setPins] = useState(initialPins),
     [pinsEnabled, setPinsEnabled] = useState(pinsAvailable),
     [sharedFiles, setSharedFiles] = useState<SharedFile[] | null>(initialFiles),
-    [highlight, setHighlight] = useState<string | null>(null);
+    [highlight, setHighlight] = useState<string | null>(null),
+    [atBottom, setAtBottom] = useState(true),
+    [copied, setCopied] = useState(false);
   const tabsId = useId();
   const savedScroll = useRef<number | null>(null);
   const readVersion = useRef(0);
@@ -80,7 +97,19 @@ export function Chat({
     requestId = useRef<string | null>(null),
     scroll = useRef<HTMLDivElement>(null),
     latest = useRef({ cursor: null as Cursor, nearBottom: true }),
-    formRef = useRef<HTMLFormElement>(null);
+    formRef = useRef<HTMLFormElement>(null),
+    textarea = useRef<HTMLTextAreaElement>(null);
+  // Open at the latest message, like any messaging app.
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, []);
+  // The composer grows with the text up to a few lines.
+  useLayoutEffect(() => {
+    const el = textarea.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [body]);
   // Pins and shared files follow the same realtime reloads as the message page.
   const loadExtras = useCallback(async () => {
     const db = browserClient();
@@ -240,6 +269,77 @@ export function Chat({
     setBody(value);
     requestId.current = null;
   };
+  const focusComposer = () => requestAnimationFrame(() => textarea.current?.focus());
+  const startReply = (m: ChatMessage) => {
+    setReply(m);
+    if (editing) changeDraft('');
+    setEditing(null);
+    focusComposer();
+  };
+  const react = (id: string, emoji: string, enabled: boolean) => {
+    const f = new FormData();
+    f.set('id', id);
+    f.set('emoji', emoji);
+    f.set('enabled', String(enabled));
+    void command('reaction', f);
+  };
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError(t.error);
+    }
+  }
+  /** Touch: drag a bubble to the right to reply to it (WhatsApp gesture). */
+  function swipeToReply(m: ChatMessage) {
+    let start: { x: number; y: number; id: number } | null = null;
+    let dx = 0;
+    let press: ReturnType<typeof setTimeout> | undefined;
+    const reset = (el: HTMLElement) => {
+      clearTimeout(press);
+      el.style.removeProperty('--swipe');
+      el.classList.remove('is-swiping', 'swipe-ready');
+      start = null;
+      dx = 0;
+    };
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+        if (e.pointerType !== 'touch') return;
+        start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        // Long-press opens the message menu (touch screens have no hover chevron).
+        const bubble = e.currentTarget;
+        press = setTimeout(() => {
+          const menu = bubble.querySelector<HTMLDetailsElement>('details.message-actions');
+          if (!menu || dx > 8) return;
+          menu.open = true;
+          navigator.vibrate?.(15);
+        }, 450);
+      },
+      onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+        if (!start || e.pointerId !== start.id) return;
+        const x = e.clientX - start.x,
+          y = e.clientY - start.y;
+        if (Math.abs(y) > 24 && Math.abs(y) > Math.abs(x)) return reset(e.currentTarget);
+        if (Math.abs(x) > 8 || Math.abs(y) > 8) clearTimeout(press);
+        if (x <= 0) return;
+        dx = Math.min(x, 84);
+        e.currentTarget.classList.add('is-swiping');
+        e.currentTarget.classList.toggle('swipe-ready', dx > 56);
+        e.currentTarget.style.setProperty('--swipe', `${dx}px`);
+      },
+      onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
+        if (start && dx > 56) startReply(m);
+        reset(e.currentTarget);
+      },
+      onPointerCancel: (e: React.PointerEvent<HTMLElement>) => reset(e.currentTarget),
+    };
+  }
+  const clock = (value: string) =>
+    new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: timezone }).format(
+      new Date(value),
+    );
   const format = (value: string) =>
     new Intl.DateTimeFormat(locale, {
       dateStyle: 'short',
@@ -319,8 +419,11 @@ export function Chat({
   const documents = (sharedFiles ?? []).filter((f) => f.mime !== 'image/webp');
   const size = (bytes: number) =>
     `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1024)} KiB`;
+  const rows = chatLayout(page.messages, timezone);
+  const today = dayKey(new Date().toISOString(), timezone);
+  const showJump = !atBottom || !!cursor || newMessages;
   return (
-    <div className={`chat-shell${page.messages.length ? '' : ' is-empty'}`}>
+    <div className={`chat-shell chat-wa${page.messages.length ? '' : ' is-empty'}`}>
       {(!connected || error) && (
         <p role="alert" className="notice error">
           {error || t.error}{' '}
@@ -353,17 +456,17 @@ export function Chat({
       </div>
       {panel(
         'messages',
-        <>
+        <div className="chat-window">
           {pinsEnabled && latestPin && (
             <aside className="chat-pinned" aria-label={t.pinnedTitle}>
-              <Pin className="chat-pinned-icon" size={18} aria-hidden="true" />
+              <Pin className="chat-pinned-icon" size={16} aria-hidden="true" />
               <div className="chat-pinned-body">
                 <strong>
                   {t.pinnedTitle} · {latestPin.author_name}
                 </strong>
                 <p>{latestPin.body ? latestPin.body.slice(0, 200) : t.attachmentOnly}</p>
               </div>
-              <div className="row wrap chat-pinned-actions">
+              <div className="row chat-pinned-actions">
                 {loaded(latestPin.id) && (
                   <button type="button" onClick={() => showMessage(latestPin.id)}>
                     {t.showMessage}
@@ -377,243 +480,360 @@ export function Chat({
               </div>
             </aside>
           )}
-          <details className="ui-help chat-policy">
-            <summary>{t.messagePolicy}</summary>
-            <p>{t.removedPolicy}</p>
-          </details>
-          {(page.messages.length > 0 || cursor || newMessages) && (
-            <div className="row wrap">
-              <button
-                disabled={pending || page.messages.length < 50}
-                onClick={() => void refresh(page.messages[0] ?? null, true)}
-              >
-                {t.older}
-              </button>
-              {cursor && <button onClick={() => void refresh(null, true)}>{t.recent}</button>}
-              {newMessages && (
-                <button className="primary" onClick={() => void refresh(null, true)}>
-                  {t.newMessages}
-                </button>
-              )}
-            </div>
-          )}
           <div
             ref={scroll}
             className="chat-log"
             role="log"
             aria-label={t.title}
             aria-live="off"
+            aria-describedby={`${tabsId}-hint`}
             tabIndex={0}
             onScroll={() => {
               const e = scroll.current;
-              if (e) latest.current.nearBottom = e.scrollHeight - e.scrollTop - e.clientHeight < 80;
+              if (!e) return;
+              const near = e.scrollHeight - e.scrollTop - e.clientHeight < 80;
+              latest.current.nearBottom = near;
+              setAtBottom(near);
             }}
           >
+            <p id={`${tabsId}-hint`} className="sr-only">
+              {t.swipeHint}
+            </p>
+            {page.messages.length >= 50 && (
+              <button
+                type="button"
+                className="chat-older"
+                disabled={pending}
+                onClick={() => void refresh(page.messages[0] ?? null, true)}
+              >
+                {t.older}
+              </button>
+            )}
             {!page.messages.length && (
               <EmptyState title={t.empty} icon={<MessageCircle size={24} />} />
             )}
-            {page.messages.map((m) => {
+            {rows.map(({ message: m, day, newDay, first, last }) => {
+              const own = m.author_user_id === userId;
               const original = page.replies.find((x) => x.id === m.reply_to);
+              const attachments = page.attachments.filter((a) => a.message_id === m.id);
+              const reactions = page.reactions.filter((r) => r.message_id === m.id && r.count > 0);
               return (
-                <article
-                  data-message-id={m.id}
-                  key={m.id}
-                  tabIndex={-1}
-                  className={`chat-message${m.author_user_id === userId ? ' own' : ''}${
-                    m.pinned_at && !m.deleted_at ? ' pinned' : ''
-                  }${highlight === m.id ? ' highlighted' : ''}`}
-                >
-                  <header className="row wrap">
-                    <strong>{m.author_name}</strong>
-                    <time dateTime={m.created_at} className="muted text-sm">
-                      {format(m.created_at)}
-                    </time>
-                    {m.edited_at && <small>{t.edited}</small>}
-                    {pinsEnabled && m.pinned_at && !m.deleted_at && (
-                      <span className="chat-pin-chip">
-                        <Pin size={12} aria-hidden="true" />
-                        {t.pinned}
-                      </span>
-                    )}
-                  </header>
-                  {original && (
-                    <blockquote>
-                      <strong>{original.author_name}</strong>
-                      <p>{original.deleted_at ? t.deleted : original.body.slice(0, 160)}</p>
-                    </blockquote>
+                <Fragment key={m.id}>
+                  {newDay && (
+                    <div className="chat-day" role="separator">
+                      <span>{dayLabel(day, today, locale)}</span>
+                    </div>
                   )}
-                  <p className="chat-text">
-                    {m.deleted_at ? <em>{t.deleted}</em> : <MessageText body={m.body} />}
-                  </p>
-                  {!m.deleted_at && (
-                    <>
-                      <div className="stack">
-                        {page.attachments
-                          .filter((a) => a.message_id === m.id)
-                          .map((a) => (
-                            <a
-                              key={a.id}
-                              href={`/homes/${homeId}/chat/file/${a.id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="chat-file"
-                            >
-                              {a.mime === 'image/webp' && (
-                                <img
-                                  src={`/homes/${homeId}/chat/file/${a.id}`}
-                                  alt={a.file_name}
-                                  width={240}
-                                  height={180}
-                                  loading="lazy"
-                                />
-                              )}
-                              <span>
-                                {t.download}: {a.file_name} ·{' '}
-                                {new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
-                                  a.size / 1024,
-                                )}{' '}
-                                KiB
-                              </span>
-                            </a>
-                          ))}
+                  <article
+                    data-message-id={m.id}
+                    tabIndex={-1}
+                    className={`chat-message${own ? ' own' : ''}${first ? ' group-first' : ''}${
+                      last ? ' group-last' : ''
+                    }${m.pinned_at && !m.deleted_at ? ' pinned' : ''}${
+                      highlight === m.id ? ' highlighted' : ''
+                    }${m.deleted_at ? ' is-deleted' : ''}${reactions.length ? ' has-reactions' : ''}`}
+                    onContextMenu={(event) => {
+                      // Long-press on touch screens and right-click open the message menu.
+                      const menu =
+                        event.currentTarget.querySelector<HTMLDetailsElement>(
+                          'details.message-actions',
+                        );
+                      if (!menu || window.getSelection()?.toString()) return;
+                      event.preventDefault();
+                      menu.open = true;
+                      menu.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+                    }}
+                    {...(m.deleted_at ? {} : swipeToReply(m))}
+                  >
+                    <span className="chat-swipe-reply" aria-hidden="true">
+                      <Reply size={18} />
+                    </span>
+                    {own ? (
+                      <span className="sr-only">{m.author_name}</span>
+                    ) : (
+                      first && (
+                        <strong className={`chat-author tone-${authorTone(m.author_user_id)}`}>
+                          {m.author_name}
+                        </strong>
+                      )
+                    )}
+                    {original && (
+                      <button
+                        type="button"
+                        className={`chat-quote tone-${authorTone(original.author_user_id)}`}
+                        disabled={!loaded(original.id)}
+                        onClick={() => showMessage(original.id)}
+                      >
+                        <strong>{original.author_name}</strong>
+                        <span>
+                          {original.deleted_at
+                            ? t.deleted
+                            : original.body.slice(0, 160) || t.attachmentOnly}
+                        </span>
+                      </button>
+                    )}
+                    {!m.deleted_at && attachments.length > 0 && (
+                      <div className="chat-attachments-list">
+                        {attachments.map((a) => (
+                          <a
+                            key={a.id}
+                            href={`/homes/${homeId}/chat/file/${a.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`chat-file${a.mime === 'image/webp' ? ' is-image' : ''}`}
+                          >
+                            {a.mime === 'image/webp' ? (
+                              <img
+                                src={`/homes/${homeId}/chat/file/${a.id}`}
+                                alt={a.file_name}
+                                width={240}
+                                height={180}
+                                loading="lazy"
+                              />
+                            ) : (
+                              <>
+                                <FileText size={26} aria-hidden="true" />
+                                <span>
+                                  <strong>{a.file_name}</strong>
+                                  <small>{size(a.size)}</small>
+                                </span>
+                                <Download size={18} aria-hidden="true" />
+                              </>
+                            )}
+                            <span className="sr-only">
+                              {t.download}: {a.file_name}
+                            </span>
+                          </a>
+                        ))}
                       </div>
-                      <div className="row wrap chat-reactions existing-reactions">
-                        {page.reactions
-                          .filter((r) => r.message_id === m.id && r.count > 0)
-                          .map((r) => (
+                    )}
+                    <p className="chat-text">
+                      {m.deleted_at ? (
+                        <em>
+                          <Ban size={14} aria-hidden="true" /> {t.deleted}
+                        </em>
+                      ) : (
+                        <MessageText body={m.body} />
+                      )}
+                      <span className="chat-meta">
+                        {pinsEnabled && m.pinned_at && !m.deleted_at && (
+                          <span className="chat-pin-chip">
+                            <Pin size={11} aria-hidden="true" />
+                            <span className="sr-only">{t.pinned}</span>
+                          </span>
+                        )}
+                        {m.edited_at && !m.deleted_at && <small>{t.edited}</small>}
+                        <time dateTime={m.created_at} title={format(m.created_at)}>
+                          {clock(m.created_at)}
+                        </time>
+                      </span>
+                    </p>
+                    {!m.deleted_at && (
+                      <>
+                        <div className="chat-reactions existing-reactions">
+                          {reactions.map((r) => (
                             <button
                               key={r.emoji}
+                              type="button"
                               disabled={pending}
                               aria-label={`${t.reaction} ${r.emoji}`}
                               aria-pressed={r.mine}
-                              onClick={() => {
-                                const f = new FormData();
-                                f.set('id', m.id);
-                                f.set('emoji', r.emoji);
-                                f.set('enabled', String(!r.mine));
-                                void command('reaction', f);
-                              }}
+                              onClick={() => react(m.id, r.emoji, !r.mine)}
                             >
-                              {r.emoji} {r.count}
+                              {r.emoji}
+                              {r.count > 1 ? <span>{r.count}</span> : null}
                             </button>
                           ))}
-                      </div>
-                      <MessageActions
-                        locale={locale}
-                        pending={pending}
-                        own={m.author_user_id === userId}
-                        reactions={page.reactions.filter((r) => r.message_id === m.id)}
-                        onReply={() => {
-                          setReply(m);
-                          setEditing(null);
-                          formRef.current?.querySelector('textarea')?.focus();
-                        }}
-                        onEdit={() => {
-                          setEditing(m);
-                          setBody(m.body);
-                          setReply(null);
-                          setFiles([]);
-                          formRef.current?.querySelector('textarea')?.focus();
-                        }}
-                        onRemove={() => setRemoving(m.id)}
-                        pinned={!!m.pinned_at}
-                        onPin={pinsEnabled ? () => void togglePin(m.id, !!m.pinned_at) : undefined}
-                        onReaction={(emoji, enabled) => {
-                          const f = new FormData();
-                          f.set('id', m.id);
-                          f.set('emoji', emoji);
-                          f.set('enabled', String(enabled));
-                          void command('reaction', f);
-                        }}
-                      />
-                      {removing === m.id && (
-                        <div className="notice">
-                          <button
-                            disabled={pending}
-                            onClick={async () => {
-                              const f = new FormData();
-                              f.set('id', m.id);
-                              f.set('version', String(m.version));
-                              if (await command('delete', f)) setRemoving(null);
-                            }}
-                          >
-                            {t.confirm}
-                          </button>{' '}
-                          <button onClick={() => setRemoving(null)}>{t.cancel}</button>
                         </div>
-                      )}
-                    </>
-                  )}
-                </article>
+                        <MessageActions
+                          locale={locale}
+                          pending={pending}
+                          own={own}
+                          reactions={page.reactions.filter((r) => r.message_id === m.id)}
+                          onReply={() => startReply(m)}
+                          onCopy={m.body ? () => void copy(m.body) : undefined}
+                          onEdit={() => {
+                            setEditing(m);
+                            changeDraft(m.body);
+                            setReply(null);
+                            setFiles([]);
+                            focusComposer();
+                          }}
+                          onRemove={() => setRemoving(m.id)}
+                          pinned={!!m.pinned_at}
+                          onPin={
+                            pinsEnabled ? () => void togglePin(m.id, !!m.pinned_at) : undefined
+                          }
+                          onReaction={(emoji, enabled) => react(m.id, emoji, enabled)}
+                        />
+                        {removing === m.id && (
+                          <div className="chat-confirm-remove" role="group" aria-label={t.remove}>
+                            <button
+                              type="button"
+                              className="danger"
+                              disabled={pending}
+                              onClick={async () => {
+                                const f = new FormData();
+                                f.set('id', m.id);
+                                f.set('version', String(m.version));
+                                if (await command('delete', f)) setRemoving(null);
+                              }}
+                            >
+                              {t.confirm}
+                            </button>
+                            <button type="button" onClick={() => setRemoving(null)}>
+                              {t.cancel}
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </article>
+                </Fragment>
               );
             })}
           </div>
-          <form onSubmit={send} ref={formRef} className="panel stack chat-composer">
+          {showJump && page.messages.length > 0 && (
+            <button
+              type="button"
+              className={`chat-jump${newMessages ? ' has-new' : ''}`}
+              onClick={() => {
+                if (cursor || newMessages) void refresh(null, true);
+                else
+                  scroll.current?.scrollTo({
+                    top: scroll.current.scrollHeight,
+                    behavior: 'smooth',
+                  });
+              }}
+            >
+              <ChevronsDown size={20} aria-hidden="true" />
+              <span className={newMessages ? 'chat-jump-label' : 'sr-only'}>
+                {newMessages ? t.newMessages : cursor ? t.recent : t.toBottom}
+              </span>
+            </button>
+          )}
+          {copied && (
+            <p className="chat-toast" role="status">
+              {t.copied}
+            </p>
+          )}
+          <form onSubmit={send} ref={formRef} className="chat-composer">
             {(reply || editing) && (
-              <div className="row wrap">
-                <span>{editing ? t.edit : `${t.replying} ${reply?.author_name}`}</span>
+              <div className="chat-compose-context">
+                <div
+                  className={`chat-quote tone-${authorTone((editing ?? reply)!.author_user_id)}`}
+                >
+                  <strong>{editing ? t.edit : `${t.replying} ${reply?.author_name}`}</strong>
+                  <span>{(editing ?? reply)!.body.slice(0, 160) || t.attachmentOnly}</span>
+                </div>
                 <button
                   type="button"
+                  className="chat-icon-button"
+                  aria-label={t.cancel}
                   onClick={() => {
                     setReply(null);
+                    if (editing) changeDraft('');
                     setEditing(null);
-                    setBody('');
                   }}
                 >
-                  {t.cancel}
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             )}
-            <label>
-              {t.message}
-              <textarea
-                aria-label={t.message}
-                name="body"
-                maxLength={4000}
-                rows={3}
-                value={body}
-                onChange={(e) => changeDraft(e.target.value)}
-                disabled={pending}
-              />
-            </label>
-            {!editing && (
-              <details className="chat-attachments" open={files.length > 0}>
-                <summary>
-                  {t.attach}
-                  {files.length > 0 ? ` (${files.length})` : ''}
-                </summary>
-                <label>
+            {files.length > 0 && (
+              <ul className="chat-compose-files">
+                {files.map((file, i) => (
+                  <li key={`${file.name}-${file.size}-${i}`}>
+                    {file.type.startsWith('image/') ? (
+                      <ImageIcon size={16} aria-hidden="true" />
+                    ) : (
+                      <FileText size={16} aria-hidden="true" />
+                    )}
+                    <span>{file.name}</span>
+                    <button
+                      type="button"
+                      className="chat-icon-button"
+                      aria-label={`${t.removeFile} ${file.name}`}
+                      onClick={() => {
+                        setFiles((current) => current.filter((_, j) => j !== i));
+                        fileIds.current = fileIds.current.filter((_, j) => j !== i);
+                        requestId.current = null;
+                      }}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="chat-compose-row">
+              {!editing && (
+                <label className="chat-icon-button chat-attach" title={t.fileHint}>
+                  <Paperclip size={20} aria-hidden="true" />
                   <span className="sr-only">{t.attach}</span>
                   <input
                     type="file"
+                    className="sr-only"
                     multiple
                     accept="image/jpeg,image/png,image/webp,application/pdf,text/plain"
                     disabled={pending}
+                    aria-describedby={`${tabsId}-file-hint`}
                     onChange={(e) => {
-                      const selected = Array.from(e.target.files ?? []);
+                      const selected = [...files, ...Array.from(e.target.files ?? [])];
+                      e.target.value = '';
                       if (selected.length > 3 || selected.some((f) => f.size > 10 * 1024 * 1024)) {
-                        setError(t.invalid);
-                        e.target.value = '';
-                        setFiles([]);
+                        setError(`${t.invalid} ${t.fileHint}`);
                         return;
                       }
                       setFiles(selected);
-                      fileIds.current = selected.map(() => crypto.randomUUID());
+                      fileIds.current = selected.map(
+                        (_, i) => fileIds.current[i] ?? crypto.randomUUID(),
+                      );
                       requestId.current = null;
                     }}
                   />
-                  <small className="muted">{t.fileHint}</small>
+                  <span id={`${tabsId}-file-hint`} className="sr-only">
+                    {t.fileHint}
+                  </span>
                 </label>
-              </details>
-            )}
-            <button
-              className="primary"
-              disabled={pending || (!body.trim() && !files.length && !editing)}
-            >
-              {pending ? t.sending : editing ? t.save : t.send}
-            </button>
+              )}
+              <textarea
+                ref={textarea}
+                aria-label={t.message}
+                placeholder={t.placeholder}
+                name="body"
+                maxLength={4000}
+                rows={1}
+                value={body}
+                onChange={(e) => changeDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  // Desktop: Enter sends and Shift+Enter adds a line. Touch keyboards keep Enter as a new line.
+                  if (
+                    e.key === 'Enter' &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing &&
+                    window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                  ) {
+                    e.preventDefault();
+                    formRef.current?.requestSubmit();
+                  }
+                }}
+                disabled={pending}
+              />
+              <button
+                className="primary chat-send"
+                aria-label={pending ? t.sending : editing ? t.save : t.send}
+                disabled={pending || (!body.trim() && !files.length && !editing)}
+              >
+                {editing ? (
+                  <Check size={20} aria-hidden="true" />
+                ) : (
+                  <SendHorizontal size={20} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </form>
-        </>,
+        </div>,
       )}
       {pinsEnabled &&
         panel(
