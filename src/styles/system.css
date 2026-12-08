@@ -1036,6 +1036,10 @@ article.panel[id^='punishment-']:has(.badge.completed) {
   list-style: none;
   width: fit-content;
 }
+/* `.organization summary` removes horizontal padding; this summary is a pill button. */
+.punishment-define > summary.button {
+  padding: 12px 22px;
+}
 .punishment-define > summary::-webkit-details-marker {
   display: none;
 }

@@ -203,3 +203,8 @@ test('PA 4311: podium of the first three and a visible score, without changing t
   );
   assert.ok(two.includes('podium-count-2'));
 });
+
+test('«Definir castigo» keeps the pill padding inside Convivencia', async () => {
+  const css = await readFile('src/styles/system.css', 'utf8');
+  assert.match(css, /\.punishment-define > summary\.button \{\s*padding: 12px 22px;/);
+});
