@@ -1,7 +1,7 @@
 // UT 381 · orquestación del asistente con dependencias inyectables (las pruebas usan dobles y
-// nunca llaman a Gemini). La capa de server actions conecta Supabase y el cliente real.
+// nunca llaman a OpenAI). La capa de server actions conecta Supabase y el cliente real.
 import { cleanQuestion, describeOperation, modelHistory, parseModelReply, storedProposal, systemPrompt } from './logic';
-import type { AssistantModel } from './gemini';
+import type { AssistantModel } from './model';
 import type {
   ActivityOperation,
   AssistantMessage,

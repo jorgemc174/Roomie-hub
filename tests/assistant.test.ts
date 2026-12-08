@@ -10,7 +10,7 @@ import {
   systemPrompt,
 } from '../src/features/assistant/logic';
 import { buildHomeContext, type ContextInput } from '../src/features/assistant/context';
-import { geminiModel, geminiSettings, DEFAULT_GEMINI_MODEL } from '../src/features/assistant/gemini';
+import { openaiModel, modelSettings, DEFAULT_OPENAI_MODEL } from '../src/features/assistant/model';
 import {
   AssistantError,
   askAssistant,
@@ -27,7 +27,7 @@ import type {
   HomeContext,
   ProposalResult,
 } from '../src/features/assistant/models';
-import type { AssistantModel, ModelRequest } from '../src/features/assistant/gemini';
+import type { AssistantModel, ModelRequest } from '../src/features/assistant/model';
 
 const LIST_OPEN = randomUUID(),
   LIST_DONE = randomUUID();
@@ -295,7 +295,7 @@ function fakeModel(text: string | (() => string)) {
 }
 const loadContext = async () => buildHomeContext(contextInput());
 
-test('not configured: nothing is stored and Gemini is never called', async () => {
+test('not configured: nothing is stored and the model is never called', async () => {
   const store = memoryStore();
   await assert.rejects(
     askAssistant({ requestId: randomUUID(), text: 'hola', locale: 'es', store, model: null, loadContext, newId: ids() }),
@@ -331,7 +331,7 @@ test('PA 4316: empty questions and double sends create a single entry and answer
 
 test('model failures are stored as a visible error reply (quota, blocked, exceptions)', async () => {
   for (const [reason, pattern] of [
-    ['quota', /límite gratuito/],
+    ['quota', /límite de uso/],
     ['blocked', /No puedo responder/],
     ['error', /no ha podido responder/],
   ] as const) {
@@ -470,56 +470,62 @@ test('partial failures are reported, not hidden', async () => {
   assert.match(store.finished[0].note ?? '', /Solo se aplicó una parte[\s\S]*la lista está completada/);
 });
 
-test('Gemini client: server-side REST call, key in header, JSON schema, failures mapped', async () => {
-  assert.equal(geminiSettings({}), null);
-  assert.equal(geminiSettings({ GEMINI_API_KEY: '  ' }), null);
-  assert.deepEqual(geminiSettings({ GEMINI_API_KEY: 'k' }), { key: 'k', model: DEFAULT_GEMINI_MODEL });
-  assert.equal(geminiSettings({ GEMINI_API_KEY: 'k', GEMINI_MODEL: '../x?y' }), null);
-  assert.equal(geminiSettings({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'gemini-3.5-flash-lite' })?.model, 'gemini-3.5-flash-lite');
+test('OpenAI client: server-side Responses call, key in header, JSON schema, failures mapped', async () => {
+  assert.equal(modelSettings({}), null);
+  assert.equal(modelSettings({ OPENAI_API_KEY: '  ' }), null);
+  assert.deepEqual(modelSettings({ OPENAI_API_KEY: 'k' }), { key: 'k', model: DEFAULT_OPENAI_MODEL });
+  assert.equal(DEFAULT_OPENAI_MODEL, 'gpt-6-luna');
+  assert.equal(modelSettings({ OPENAI_API_KEY: 'k', OPENAI_MODEL: '../x?y' }), null);
+  assert.equal(modelSettings({ OPENAI_API_KEY: 'k', OPENAI_MODEL: 'gpt-5.6-luna' })?.model, 'gpt-5.6-luna');
 
+  const reply = (text: string) => ({
+    status: 'completed',
+    output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }],
+  });
   const requests: { url: string; init: RequestInit }[] = [];
-  const ok = geminiModel({ key: 'secret', model: 'gemini-test' }, async (url, init) => {
+  const ok = openaiModel({ key: 'secret', model: 'gpt-test' }, async (url, init) => {
     requests.push({ url, init });
-    return Response.json({ candidates: [{ content: { parts: [{ text: '{"reply":"hola","actions":[]}' }] } }] });
+    return Response.json(reply('{"reply":"hola","actions":[]}'));
   });
   const request: ModelRequest = { system: 'S', history: [{ role: 'user', text: 'a' }, { role: 'model', text: 'b' }], question: 'q' };
   assert.deepEqual(await ok.generate(request), { ok: true, text: '{"reply":"hola","actions":[]}' });
-  assert.equal(requests[0].url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent');
+  assert.equal(requests[0].url, 'https://api.openai.com/v1/responses');
   assert.doesNotMatch(requests[0].url, /secret/);
-  assert.equal((requests[0].init.headers as Record<string, string>)['x-goog-api-key'], 'secret');
+  assert.equal((requests[0].init.headers as Record<string, string>).authorization, 'Bearer secret');
   const body = JSON.parse(String(requests[0].init.body));
-  assert.equal(body.systemInstruction.parts[0].text, 'S');
-  assert.deepEqual(body.contents.map((c: { role: string }) => c.role), ['user', 'model', 'user']);
-  assert.equal(body.generationConfig.responseMimeType, 'application/json');
-  assert.ok(body.generationConfig.responseJsonSchema);
+  assert.equal(body.model, 'gpt-test');
+  assert.match(body.instructions, /^S/);
+  assert.deepEqual(body.input.map((c: { role: string }) => c.role), ['user', 'assistant', 'user']);
+  assert.equal(body.text.format.type, 'json_schema');
+  assert.ok(body.text.format.schema);
+  assert.equal(body.store, false);
 
   const respond = (status: number, json: unknown = {}) =>
-    geminiModel({ key: 'k', model: 'm' }, async () => Response.json(json, { status }));
+    openaiModel({ key: 'k', model: 'm' }, async () => Response.json(json, { status }));
   assert.deepEqual(await respond(429).generate(request), { ok: false, reason: 'quota' });
   assert.deepEqual(await respond(500).generate(request), { ok: false, reason: 'error' });
-  assert.deepEqual(await respond(200, { promptFeedback: { blockReason: 'SAFETY' } }).generate(request), {
-    ok: false,
-    reason: 'blocked',
-  });
+  assert.deepEqual(await respond(200, { output: [] }).generate(request), { ok: false, reason: 'error' });
   assert.deepEqual(
-    await respond(200, { candidates: [{ finishReason: 'SAFETY', content: { parts: [] } }] }).generate(request),
+    await respond(200, { output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] }).generate(request),
     { ok: false, reason: 'blocked' },
   );
-  const thrower = geminiModel({ key: 'k', model: 'm' }, async () => {
+  assert.deepEqual(
+    await respond(200, { status: 'incomplete', incomplete_details: { reason: 'content_filter' } }).generate(request),
+    { ok: false, reason: 'blocked' },
+  );
+  const thrower = openaiModel({ key: 'k', model: 'm' }, async () => {
     throw Object.assign(new Error('t'), { name: 'TimeoutError' });
   });
   assert.deepEqual(await thrower.generate(request), { ok: false, reason: 'timeout' });
-  // 400 (esquema no admitido): un único reintento sin responseJsonSchema.
-  const bodies: unknown[] = [];
-  const retry = geminiModel({ key: 'k', model: 'm' }, async (_url, init) => {
+  // 400 (esquema no admitido): un único reintento con json_object.
+  const bodies: { text: { format: { type: string } } }[] = [];
+  const retry = openaiModel({ key: 'k', model: 'm' }, async (_url, init) => {
     bodies.push(JSON.parse(String(init.body)));
-    return bodies.length === 1
-      ? Response.json({}, { status: 400 })
-      : Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+    return bodies.length === 1 ? Response.json({}, { status: 400 }) : Response.json(reply('ok'));
   });
   assert.deepEqual(await retry.generate(request), { ok: true, text: 'ok' });
   assert.equal(bodies.length, 2);
-  assert.equal((bodies[1] as { generationConfig: Record<string, unknown> }).generationConfig.responseJsonSchema, undefined);
+  assert.equal(bodies[1].text.format.type, 'json_object');
 });
 
 test('UI strings exist in both languages', () => {
@@ -527,8 +533,8 @@ test('UI strings exist in both languages', () => {
     en = assistantMessages('en');
   assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort());
   for (const value of [...Object.values(es), ...Object.values(en)]) assert.ok(value.trim());
-  assert.match(es.footnote, /Google Gemini/);
-  assert.match(en.footnote, /Google Gemini/);
+  assert.match(es.footnote, /OpenAI/);
+  assert.match(en.footnote, /OpenAI/);
   assert.equal(es.notConfiguredTitle, 'El asistente no está configurado');
 });
 

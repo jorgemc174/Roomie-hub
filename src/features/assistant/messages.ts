@@ -23,10 +23,10 @@ const es = {
   counter: '{n}/{max}',
   emptyMessage: 'Escribe una consulta antes de enviar.',
   footnote:
-    'Las respuestas usan solo datos de este piso. Cualquier cambio requiere tu confirmación. Los mensajes se procesan con Google Gemini; no compartas datos sensibles.',
+    'Las respuestas usan solo datos de este piso. Cualquier cambio requiere tu confirmación. Los mensajes se procesan con OpenAI (ChatGPT); no compartas datos sensibles.',
   notConfiguredTitle: 'El asistente no está configurado',
   notConfigured:
-    'Falta la clave de Google Gemini en el servidor. El resto de RoomieHub funciona con normalidad.',
+    'Falta la clave de OpenAI en el servidor. El resto de RoomieHub funciona con normalidad.',
   migration: 'El asistente necesita aplicar la migración 202612080010_assistant_chat.sql.',
   loadError: 'No se pudo cargar la conversación. Recarga la página.',
   error: 'No se pudo completar la operación. Inténtalo de nuevo.',
@@ -36,7 +36,7 @@ const es = {
   daily: 'Has alcanzado el límite diario de consultas al asistente. Vuelve mañana.',
   unauthorized: 'Ya no tienes acceso a este piso.',
   modelQuota:
-    'El asistente ha alcanzado el límite gratuito de Google Gemini. Inténtalo más tarde.',
+    'El asistente ha alcanzado el límite de uso de OpenAI. Inténtalo más tarde.',
   modelBlocked: 'No puedo responder a esa consulta. Reformúlala, por favor.',
   modelError: 'El asistente no ha podido responder ahora. Inténtalo de nuevo en unos minutos.',
   modelDropped:
@@ -91,10 +91,10 @@ const en: typeof es = {
   counter: '{n}/{max}',
   emptyMessage: 'Write a question before sending.',
   footnote:
-    'Answers only use this home’s data. Any change needs your confirmation. Messages are processed by Google Gemini; do not share sensitive data.',
+    'Answers only use this home’s data. Any change needs your confirmation. Messages are processed by OpenAI (ChatGPT); do not share sensitive data.',
   notConfiguredTitle: 'The assistant is not configured',
   notConfigured:
-    'The Google Gemini key is missing on the server. The rest of RoomieHub works as usual.',
+    'The OpenAI key is missing on the server. The rest of RoomieHub works as usual.',
   migration: 'The assistant needs migration 202612080010_assistant_chat.sql.',
   loadError: 'The conversation could not be loaded. Reload the page.',
   error: 'The operation could not be completed. Try again.',
@@ -103,7 +103,7 @@ const en: typeof es = {
   rate: 'You have sent many questions in a row. Wait a minute.',
   daily: 'You have reached today’s assistant limit. Come back tomorrow.',
   unauthorized: 'You no longer have access to this home.',
-  modelQuota: 'The assistant has reached the Google Gemini free limit. Try again later.',
+  modelQuota: 'The assistant has reached the OpenAI usage limit. Try again later.',
   modelBlocked: 'I cannot answer that question. Please rephrase it.',
   modelError: 'The assistant could not answer right now. Try again in a few minutes.',
   modelDropped:

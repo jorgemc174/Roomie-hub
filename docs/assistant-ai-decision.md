@@ -23,13 +23,17 @@ alcance autorizado; el resto de exclusiones de §109 siguen vigentes.
 
 ## Proveedor
 
-Google Gemini, nivel gratuito, llamado por REST (`generateContent`) solo desde el servidor:
+OpenAI (ChatGPT), modelo Luna, llamado por REST (Responses API, `POST /v1/responses`) solo desde el
+servidor, con `store: false` y salida JSON con esquema (si el modelo no lo admite, un reintento con
+`json_object`; el servidor valida la respuesta igualmente). Decisión de Jorge del 2026-12-08: sustituye a
+Google Gemini.
 
-- `GEMINI_API_KEY` (obligatoria, solo servidor; nunca `NEXT_PUBLIC_`). Sin ella la pantalla muestra
+- `OPENAI_API_KEY` (obligatoria, solo servidor; nunca `NEXT_PUBLIC_`). Sin ella la pantalla muestra
   «El asistente no está configurado» y no se guarda ni se envía nada.
-- `GEMINI_MODEL` (opcional). Por defecto `gemini-3.8-flash` (Flash estable con nivel gratuito según la
-  documentación oficial consultada el 2026-12-08). Si Google lo retira, basta con cambiar la variable.
+- `OPENAI_MODEL` (opcional). Por defecto `gpt-6-luna`. Si OpenAI lo renombra o retira, basta con
+  cambiar la variable (p. ej. `gpt-5.6-luna`).
 
-La pantalla avisa de que los mensajes se procesan con Google Gemini. En el nivel gratuito Google puede usar
-el contenido para mejorar sus productos: el prompt envía solo nombres y datos del piso necesarios para
-responder (sin correos ni identificadores).
+Es una API de pago por uso: los límites de 5 por minuto y 60 al día por usuario acotan el gasto; conviene
+fijar además un límite de gasto mensual en el panel de OpenAI. La pantalla avisa de que los mensajes se
+procesan con OpenAI; el prompt envía solo nombres y datos del piso necesarios para responder (sin correos
+ni identificadores).

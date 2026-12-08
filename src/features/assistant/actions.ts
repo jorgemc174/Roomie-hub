@@ -1,11 +1,11 @@
 'use server';
-// UT 381 · server actions del asistente. Gemini solo se llama aquí (servidor). Todas las lecturas y
+// UT 381 · server actions del asistente. OpenAI solo se llama aquí (servidor). Todas las lecturas y
 // escrituras usan el cliente de Supabase con la sesión del usuario: RLS + RPC con auth.uid().
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { getHome, getMembers, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
-import { geminiModel, geminiSettings } from './gemini';
+import { openaiModel, modelSettings } from './model';
 import { loadHomeContext } from './context';
 import { isUuid } from './logic';
 import type { AssistantMessage, ProposalDecisionResult, SendResult } from './models';
@@ -37,14 +37,14 @@ export async function sendAssistantMessage(
     locale = s.locale;
     current = { db: s.db, userId: s.user.id };
     if (!isUuid(requestId)) throw new AssistantError('invalid_message');
-    const settings = geminiSettings();
+    const settings = modelSettings();
     const store = supabaseStore(s.db, homeId, s.user.id);
     const { duplicate } = await askAssistant({
       requestId,
       text,
       locale,
       store,
-      model: settings ? geminiModel(settings) : null,
+      model: settings ? openaiModel(settings) : null,
       loadContext: async () => {
         const [home, members] = await Promise.all([getHome(homeId), getMembers(homeId)]);
         return loadHomeContext(s.db, home, members, s.user.id, locale);

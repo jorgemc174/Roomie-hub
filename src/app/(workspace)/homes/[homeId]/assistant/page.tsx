@@ -4,7 +4,7 @@ import { getHome, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { Assistant } from '@/features/assistant/assistant';
 import { assistantMessages } from '@/features/assistant/messages';
-import { geminiSettings } from '@/features/assistant/gemini';
+import { modelSettings } from '@/features/assistant/model';
 import { readConversation } from '@/features/assistant/server';
 import { AssistantError } from '@/features/assistant/service';
 import type { AssistantMessage } from '@/features/assistant/models';
@@ -40,7 +40,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ home
           homeId={homeId}
           timezone={home.timezone}
           initial={messages}
-          configured={Boolean(geminiSettings())}
+          configured={Boolean(modelSettings())}
         />
       ) : (
         <p role="alert" className="notice error">
