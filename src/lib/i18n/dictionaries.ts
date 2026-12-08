@@ -169,6 +169,9 @@ export const es = {
   requestError:
     'No se ha podido completar la solicitud. Comprueba la conexión e inténtalo de nuevo.',
   invalidInvitation: 'El código no es válido o ha sido sustituido por uno nuevo.',
+  invitationFormat:
+    'El código debe tener 32 caracteres: números del 0 al 9 y letras de la «a» a la «f». También puedes pegar el enlace de invitación completo.',
+  invitationEmpty: 'Escribe o pega el código de invitación.',
   imageError: 'La imagen debe ser JPG, PNG o WebP y pesar menos de 5 MB.',
   sessionError: 'El enlace ha expirado o no es válido',
   confirmRequired: 'Confirma la acción antes de continuar.',
@@ -369,6 +372,9 @@ export const en: Dictionary = {
   authError: 'Incorrect credentials',
   requestError: 'Unable to complete your request. Check your connection and try again.',
   invalidInvitation: 'This code is invalid or has been replaced.',
+  invitationFormat:
+    'The code must be 32 characters long: digits 0–9 and letters “a” to “f”. You can also paste the full invitation link.',
+  invitationEmpty: 'Type or paste the invitation code.',
   imageError: 'Choose a JPG, PNG or WebP image smaller than 5 MB.',
   sessionError: 'The link has expired or is invalid',
   confirmRequired: 'Confirm this action before continuing.',

@@ -999,7 +999,16 @@ article.panel[id^='punishment-']:has(.badge.completed) {
 }
 .ranking-name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+.ranking-name-word {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
 }
 .ranking-member .avatar,
 .ranking-avatar {
@@ -1038,6 +1047,41 @@ article.panel[id^='punishment-']:has(.badge.completed) {
     font-size: 0.875rem;
   }
   .ranking-history {
+    display: none;
+  }
+}
+.ranking-head-short {
+  display: none;
+}
+/* Narrow phones: abbreviated headers (the full label stays for screen readers) and
+   compact number columns, so names keep room to wrap between words. */
+@media (max-width: 480px) {
+  .ranking-head-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ranking-head-short {
+    display: inline;
+  }
+  .community-ranking .ranking-position {
+    width: 1.75rem;
+  }
+  .community-ranking .ranking-points,
+  .community-ranking .ranking-pending {
+    width: 3.25rem;
+  }
+  .community-ranking th,
+  .community-ranking td {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 360px) {
+  .ranking-member .avatar,
+  .ranking-avatar {
     display: none;
   }
 }

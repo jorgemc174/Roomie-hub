@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 import type { Locale } from '@/lib/i18n/dictionaries';
 import { communityMessages } from './messages';
 import { rankMembers, type CommunityBalance } from './models';
@@ -41,15 +42,24 @@ export function CommunityRanking({
             </th>
             <th scope="col">{t.person}</th>
             <th scope="col" title={t.rankingPositivesHelp}>
-              {t.positives}
+              <span className="ranking-head-full">{t.positives}</span>
+              <span className="ranking-head-short" aria-hidden="true">
+                {t.positivesShort}
+              </span>
               <span className="sr-only"> · {t.rankingPositivesHelp}</span>
             </th>
             <th scope="col" title={t.effective}>
-              {t.negatives}
+              <span className="ranking-head-full">{t.negatives}</span>
+              <span className="ranking-head-short" aria-hidden="true">
+                {t.negativesShort}
+              </span>
               <span className="sr-only"> · {t.effective}</span>
             </th>
             <th scope="col" title={`${t.punishments} · ${t.pending}`}>
-              {t.rankingPunishments}
+              <span className="ranking-head-full">{t.rankingPunishments}</span>
+              <span className="ranking-head-short" aria-hidden="true">
+                {t.rankingPunishmentsShort}
+              </span>
               <span className="sr-only"> · {t.pending}</span>
             </th>
           </tr>
@@ -73,8 +83,18 @@ export function CommunityRanking({
                       {balance.user_name.slice(0, 1)}
                     </span>
                   )}
+                  {/* Names wrap between words; a word too long for the column ends in an
+                      ellipsis instead of being split mid-word. */}
                   <span className="ranking-name" title={balance.user_name}>
-                    {balance.user_name}
+                    {balance.user_name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .map((word, i) => (
+                        <Fragment key={i}>
+                          {i > 0 && ' '}
+                          <span className="ranking-name-word">{word}</span>
+                        </Fragment>
+                      ))}
                   </span>
                   {balance.user_id === currentUserId && <span className="sr-only"> · {t.you}</span>}
                 </Link>

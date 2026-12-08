@@ -15,10 +15,13 @@ export default async function Join({
 }) {
   const { t } = await i18n();
   const { code: rawCode } = await searchParams;
-  const code = typeof rawCode === 'string' ? rawCode.trim().toLowerCase() : '';
+  const raw = typeof rawCode === 'string' ? rawCode.trim() : '';
+  // PA 4330: accept the bare code or a pasted invitation link (/invite/<code>).
+  const code = (raw.match(/(?:^|[/=])([a-f0-9]{32})(?=$|[/?#&])/i)?.[1] ?? raw).toLowerCase();
+  const wellFormed = /^[a-f0-9]{32}$/.test(code);
   let preview: InvitationPreview | undefined;
   let readError = false;
-  if (/^[a-f0-9]{32}$/.test(code)) {
+  if (wellFormed) {
     const { db } = await requireUser();
     const { data, error } = await db.rpc('preview_invitation', { invite_code: code });
     readError = Boolean(error);
@@ -56,21 +59,32 @@ export default async function Join({
           </>
         ) : (
           <form action="/homes/join" method="get" className="form">
+            {/* Validation happens here, with our own translated messages, instead of the
+                browser's generic pattern bubble. */}
             {rawCode !== undefined && (
-              <Feedback kind="error">{readError ? t.requestError : t.invalidInvitation}</Feedback>
+              <div id="join-code-error">
+                <Feedback kind="error">
+                  {readError
+                    ? t.requestError
+                    : typeof rawCode === 'string' && !raw
+                      ? t.invitationEmpty
+                      : typeof rawCode === 'string' && !wellFormed
+                        ? t.invitationFormat
+                        : t.invalidInvitation}
+                </Feedback>
+              </div>
             )}
             <label>
               {t.code}
               <input
                 name="code"
-                defaultValue={code}
-                required
-                minLength={32}
-                maxLength={32}
-                pattern="[a-fA-F0-9]{32}"
+                defaultValue={raw}
+                maxLength={300}
                 autoCapitalize="none"
                 autoComplete="off"
                 spellCheck={false}
+                aria-invalid={rawCode !== undefined || undefined}
+                aria-describedby={rawCode !== undefined ? 'join-code-error' : undefined}
               />
             </label>
             <button type="submit" className="button">

@@ -91,6 +91,8 @@ const es = {
   invalid: 'Revisa los campos, las fechas y la duración.',
   conflict: 'Este recurso ya está reservado en ese horario.',
   conflictAt: 'Este recurso ya está reservado de {start} a {end}.',
+  conflictBy:
+    'Este recurso ya está reservado de {start} a {end} ({who}). Elige otra franja o edita esa reserva en Próximas.',
   unavailable: 'El recurso no existe o está desactivado.',
   past: 'La nueva hora de inicio no puede estar más de 5 minutos en el pasado.',
   gap: 'Esa hora no existe en la zona del piso por el cambio de horario. Elige otra hora.',
@@ -211,6 +213,8 @@ const en: Record<keyof typeof es, string> = {
   invalid: 'Check the fields, dates and duration.',
   conflict: 'This resource is already booked at that time.',
   conflictAt: 'This resource is already booked from {start} to {end}.',
+  conflictBy:
+    'This resource is already booked from {start} to {end} ({who}). Pick another time or edit that booking in Upcoming.',
   unavailable: 'The resource is missing or inactive.',
   past: 'A new start cannot be more than 5 minutes in the past.',
   gap: 'That local time does not exist because of a clock change. Choose another time.',
