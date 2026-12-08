@@ -9,6 +9,10 @@ export type ChatMessage = {
   edited_at: string | null;
   deleted_at: string | null;
   version: number;
+  /** 202612080012_chat_pins.sql; absent until that migration is applied. */
+  pinned_at?: string | null;
+  pinned_by?: string | null;
+  pinned_by_name?: string | null;
 };
 export type ChatAttachment = {
   id: string;
@@ -36,3 +40,6 @@ export type ChatPage = {
   reactions: { message_id: string; emoji: string; count: number; mine: boolean }[];
 };
 export const emojis = ['👍', '❤️', '😂', '🎉', '😮', '🙏'] as const;
+// Server pages read ?tab= with this list, so it lives outside the client component.
+export const chatTabs = ['messages', 'pinned', 'files'] as const;
+export type ChatTab = (typeof chatTabs)[number];

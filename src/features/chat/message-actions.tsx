@@ -12,10 +12,15 @@ export function MessageActions({
   onEdit,
   onRemove,
   onReaction,
+  pinned = false,
+  onPin,
 }: {
   locale: Locale;
   pending: boolean;
   own: boolean;
+  pinned?: boolean;
+  /** Absent while the pins migration is not applied, so the option stays hidden. */
+  onPin?: () => void;
   reactions: ChatPage['reactions'];
   onReply: () => void;
   onEdit: () => void;
@@ -56,6 +61,11 @@ export function MessageActions({
             {own && (
               <button type="button" disabled={pending} onClick={onEdit}>
                 {t.edit}
+              </button>
+            )}
+            {onPin && (
+              <button type="button" disabled={pending} onClick={onPin}>
+                {pinned ? t.unpin : t.pin}
               </button>
             )}
             <button type="button" disabled={pending} onClick={onRemove}>
