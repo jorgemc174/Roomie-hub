@@ -273,6 +273,17 @@ export type Database = {
         };
         Returns: undefined;
       };
+      configure_punishment: {
+        Args: {
+          target: string;
+          item: string;
+          expected_version: number;
+          person: string | null;
+          level: string;
+          notes: string;
+        };
+        Returns: string;
+      };
       save_punishment_preset: {
         Args: {
           target: string;

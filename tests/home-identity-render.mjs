@@ -38,6 +38,7 @@ for (const [name, symbol] of [
   ['@/features/expenses/summary', 'ExpenseSummary'],
   ['@/features/organization/summary', 'OrganizationSummary'],
   ['@/components/ui/upcoming-event', 'UpcomingEvent'],
+  ['@/components/recent-activity', 'RecentActivity'],
   ['@/components/ui/copy-button', 'CopyButton'],
   ['@/components/currency-select', 'CurrencySelect'],
 ])

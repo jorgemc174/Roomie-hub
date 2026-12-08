@@ -128,6 +128,16 @@ const es = {
   current: 'Actuales y próximas',
   past: 'Historial',
   apply: 'Aplicar',
+  filterHelp: 'La lista se actualiza al cambiar la vista o la fecha.',
+  nameRequired: 'El nombre es obligatorio.',
+  firstAssignee: 'Responsable del primer turno',
+  firstAssigneeAuto: 'Automático (reparto equilibrado)',
+  firstAssigneeHelp:
+    'Si eliges a alguien, empieza esa persona y después rota entre todos los convivientes activos (la asignación pasa a rotación manual).',
+  created: 'Tarea «{name}» creada.',
+  updated: 'Cambios de «{name}» guardados.',
+  updatedHelp:
+    'El nombre se ve ya en el periodo en curso. La frecuencia, la dificultad y el reparto nuevos se aplican desde el siguiente periodo; el actual conserva su responsable y sus fechas.',
   live: 'Cambios sincronizados',
   reconnecting: 'Reconectando. Los cambios pueden tardar en aparecer.',
 };
@@ -259,6 +269,16 @@ const en: Record<keyof typeof es, string> = {
   current: 'Current and upcoming',
   past: 'History',
   apply: 'Apply',
+  filterHelp: 'The list updates as soon as you change the view or the date.',
+  nameRequired: 'The name is required.',
+  firstAssignee: 'Person for the first turn',
+  firstAssigneeAuto: 'Automatic (balanced)',
+  firstAssigneeHelp:
+    'If you choose someone, they go first and the task then rotates among all active housemates (assignment switches to manual rotation).',
+  created: 'Task “{name}” created.',
+  updated: 'Changes to “{name}” saved.',
+  updatedHelp:
+    'The name already shows in the current period. New frequency, difficulty and assignment apply from the next period; the current one keeps its person and dates.',
   live: 'Changes synchronized',
   reconnecting: 'Reconnecting. Changes may take a moment to appear.',
 };

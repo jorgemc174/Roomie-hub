@@ -86,7 +86,7 @@ test('tasks keep absences in their options and make the active tab visible', () 
   }
 });
 
-test('task filters submit view and date together and summarize only non-default filters', () => {
+test('task filters submit view and date together at once and summarize only non-default filters', () => {
   for (const locale of ['es', 'en'] as const) {
     const t = organizationMessages(locale);
     for (const view of ['mine', 'all', 'cancelled']) {
@@ -104,13 +104,17 @@ test('task filters submit view and date together and summarize only non-default 
       assert.ok(summary.includes(t.filters));
       assert.ok(summary.includes(t.from));
       if (view === 'all' || view === 'cancelled') assert.ok(summary.includes(t[view]));
-      assert.ok(html.includes('action="/homes/test/community" method="get"'));
+      // PA 4273: a GET form (next/form) that navigates as soon as a filter changes.
+      assert.ok(html.includes('<form class="form" action="/homes/test/community">'));
+      assert.ok(!html.includes('method="post"'));
+      assert.ok(html.includes(t.filterHelp));
       assert.ok(html.includes('name="tab" value="tasks"'));
       assert.ok(html.includes('<select name="view">'));
       assert.ok(html.includes(`value="${view}" selected=""`));
       assert.ok(html.includes('name="from"'));
       assert.ok(html.includes('value="2026-10-03"'));
-      assert.ok(html.includes(t.apply));
+      // The Apply button only remains for browsers without JavaScript.
+      assert.match(html, new RegExp(`<noscript><button[^>]*>${t.apply}</button></noscript>`));
       assert.ok(!html.includes('open=""'));
       assert.ok(!html.includes(t.manage));
     }

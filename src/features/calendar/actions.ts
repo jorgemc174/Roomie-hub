@@ -18,6 +18,9 @@ export async function calendarAction(
   const { locale } = await i18n(),
     t = calendarMessages(locale);
   let zone = 'UTC';
+  // PA 4270: on a clash, say whose booking it is, so a repeated slot is not mistaken
+  // for a duplicate of the reservation just saved.
+  let conflictOwner: ((startsAt: string) => Promise<string | null>) | undefined;
   try {
     const { db } = await requireUser(),
       home = await getHome(homeId);
@@ -52,6 +55,20 @@ export async function calendarAction(
         const resource = field(form, 'resource'),
           person = field(form, 'person');
         if (!uuid(resource) || !uuid(person) || !end) return { error: t.invalid };
+        conflictOwner = async (startsAt) => {
+          const { data } = await db
+            .from('reservations')
+            .select('title,responsible_name')
+            .eq('home_id', homeId)
+            .eq('resource_id', resource)
+            .eq('starts_at', startsAt)
+            .is('cancelled_at', null)
+            .limit(1)
+            .maybeSingle();
+          return data
+            ? [data.responsible_name, data.title].filter(Boolean).join(' · ') || null
+            : null;
+        };
         result = await db.rpc('save_reservation', {
           target: homeId,
           item: id,
@@ -123,8 +140,9 @@ export async function calendarAction(
     if (err.message === 'reservation_conflict') {
       try {
         const detail = JSON.parse(err.details ?? '{}') as { starts_at: string; ends_at: string };
+        const who = await conflictOwner?.(detail.starts_at).catch(() => null);
         return {
-          error: t.conflictAt
+          error: (who ? t.conflictBy.replace('{who}', who) : t.conflictAt)
             .replace('{start}', formatInstant(detail.starts_at, zone, locale))
             .replace('{end}', formatInstant(detail.ends_at, zone, locale)),
         };

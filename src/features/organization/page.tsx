@@ -23,6 +23,7 @@ import { ChoreForm } from './chore-form';
 import { readOrganizationRows } from './queries';
 import { homeDate } from '@/lib/timezones';
 import { ensureOrganizationPeriod } from './generation';
+import { SavedNotice } from '@/components/ui/saved-notice';
 
 export async function OrganizationPage({
   homeId,
@@ -124,13 +125,29 @@ export async function OrganizationPage({
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
   const definitions = (chores.data ?? []).filter((c) => !c.deleted_at);
   const unassigned = definitions.filter((c) => c.active && c.awaiting_assignment);
-  const taskRows = (instances.data ?? []).filter(
-    (row) => !row.cancelled_at || definitions.some((c) => c.id === row.chore_id),
-  );
+  // Open occurrences keep their snapshot in the database, but show the task's current
+  // name so an edit is visible at once (PA 4274). Closed ones keep their history.
+  const liveNames = new Map(definitions.map((c) => [c.id, c.name]));
+  const taskRows = (instances.data ?? [])
+    .filter((row) => !row.cancelled_at || definitions.some((c) => c.id === row.chore_id))
+    .map((row) =>
+      !row.completed_at && !row.cancelled_at && liveNames.has(row.chore_id)
+        ? { ...row, task_name: liveNames.get(row.chore_id)! }
+        : row,
+    );
+  const savedChore =
+    typeof search.saved === 'string' ? definitions.find((c) => c.id === search.saved) : undefined;
+  const savedKind = search.savedKind === 'updated' ? 'updated' : 'created';
   return page(
     <>
       {tab === 'tasks' && (
         <>
+          {savedChore && (
+            <SavedNotice params={['saved', 'savedKind']}>
+              <p>{t[savedKind].replace('{name}', savedChore.name)}</p>
+              {savedKind === 'updated' && <p>{t.updatedHelp}</p>}
+            </SavedNotice>
+          )}
           {!!result.data?.blocked && (
             <p className="notice" role="status">
               {t.unavailable}
@@ -145,6 +162,7 @@ export async function OrganizationPage({
             returnView={typeof search.returnView === 'string' ? search.returnView : undefined}
           >
             <CreatePanel
+              key={savedChore?.id ?? 'create-task'}
               title={t.newTask}
               closeLabel={ui.closePanel}
               presentation="sheet"

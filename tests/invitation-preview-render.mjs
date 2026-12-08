@@ -85,10 +85,11 @@ try {
       'error',
       'array',
       'blank',
+      'link',
     ]) {
       globalThis.calls = [];
       globalThis.result = {
-        data: ['valid', 'member'].includes(state)
+        data: ['valid', 'member', 'link'].includes(state)
           ? [{ home_id: 'home-id', home_name: name, already_member: state === 'member' }]
           : [],
         error: state === 'error' ? { message: 'failure' } : null,
@@ -102,7 +103,9 @@ try {
               ? [code, code]
               : state === 'blank'
                 ? ''
-                : ` ${code.toUpperCase()} `;
+                : state === 'link'
+                  ? ` https://roomie.example/invite/${code.toUpperCase()} `
+                  : ` ${code.toUpperCase()} `;
       const html = renderToStaticMarkup(
         await resolve(
           components.Join({
@@ -110,7 +113,8 @@ try {
           }),
         ),
       );
-      const previewed = ['valid', 'member', 'missing', 'error'].includes(state);
+      // PA 4330: a pasted invitation link is read as its code.
+      const previewed = ['valid', 'member', 'missing', 'error', 'link'].includes(state);
       assert.deepEqual(
         globalThis.calls,
         previewed ? [{ name: 'preview_invitation', args: { invite_code: code } }] : [],
@@ -121,13 +125,13 @@ try {
           await page.setContent(
             `<html lang="${locale}" data-theme="${theme}"><head><style>${css}</style></head><body><main class="page">${html}</main></body></html>`,
           );
-          if (['valid', 'member'].includes(state)) {
+          if (['valid', 'member', 'link'].includes(state)) {
             await expect(page.locator('strong')).toHaveText(name);
             await expect(page.getByRole('link', { name: t.cancel, exact: true })).toHaveAttribute(
               'href',
               '/homes',
             );
-            if (state === 'valid') {
+            if (state === 'valid' || state === 'link') {
               await expect(page.getByText(t.invitationPreview, { exact: false })).toBeVisible();
               await expect(page.locator('form[data-confirm]')).toHaveCount(1);
               await expect(page.locator('input[name="code"]')).toHaveAttribute('type', 'hidden');
@@ -149,9 +153,21 @@ try {
             await expect(page.getByRole('button', { name: t.checkInvitation })).toBeVisible();
             if (state !== 'empty')
               await expect(page.getByRole('alert')).toHaveText(
-                state === 'error' ? t.requestError : t.invalidInvitation,
+                state === 'error'
+                  ? t.requestError
+                  : state === 'blank'
+                    ? t.invitationEmpty
+                    : state === 'invalid'
+                      ? t.invitationFormat
+                      : t.invalidInvitation,
               );
             else await expect(page.getByRole('alert')).toHaveCount(0);
+            // PA 4330: no browser pattern bubble; our message is tied to the field.
+            const input = page.locator('input[name="code"]');
+            await expect(input).not.toHaveAttribute('pattern', /.*/);
+            await expect(input).not.toHaveAttribute('required', /.*/);
+            if (state !== 'empty')
+              await expect(input).toHaveAttribute('aria-describedby', 'join-code-error');
           }
           assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),

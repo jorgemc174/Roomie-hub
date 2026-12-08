@@ -5,8 +5,9 @@ import { readCommunityRows } from '../src/features/community/queries';
 
 // Query transport spy only: verifies which reads execute, scoping, pagination and
 // failures. No application session or remote database is replaced by these tests.
-function transport(options: { fail?: string; large?: string; code?: string } = {}) {
+function transport(options: { fail?: string; large?: string; code?: string; probe?: string } = {}) {
   const reads: { table: string; range: number[]; filters: unknown[][] }[] = [];
+  const probes: { table: string; filters: unknown[][] }[] = [];
   const db = {
     from(table: string) {
       const filters: unknown[][] = [];
@@ -47,6 +48,13 @@ function transport(options: { fail?: string; large?: string; code?: string } = {
           filters.push(['order', ...args]);
           return query;
         },
+        // Empty reads (limit 0) only probe whether a migration's column exists.
+        async limit(count: number) {
+          probes.push({ table, filters: [...filters, ['limit', count]] });
+          return options.probe
+            ? { data: null, error: { code: options.probe, message: 'probe failed' } }
+            : { data: [], error: null };
+        },
         async range(from: number, to: number) {
           reads.push({ table, range: [from, to], filters: [...filters] });
           if (options.fail === table)
@@ -63,7 +71,7 @@ function transport(options: { fail?: string; large?: string; code?: string } = {
       return query;
     },
   };
-  return { reads, db: db as unknown as Parameters<typeof readOrganizationRows>[0] };
+  return { reads, probes, db: db as unknown as Parameters<typeof readOrganizationRows>[0] };
 }
 
 test('organization reads only visible tab data while keeping all reads scoped to the home', async () => {
@@ -189,4 +197,32 @@ test('community keeps working before the predefined consequences migration, but 
     const result = await readCommunityRows(db, 'home-example', 'punishments');
     assert.equal(result.presets, null);
   }
+});
+
+test('PA 4279: consequences by hand are offered only once migration 202612080020 is applied', async () => {
+  const ready = transport();
+  const result = await readCommunityRows(ready.db, 'home-example', 'punishments');
+  assert.equal(result.levels, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(ready.probes)), [
+    {
+      table: 'punishments',
+      filters: [
+        ['select', 'origin'],
+        ['eq', 'home_id', 'home-example'],
+        ['limit', 0],
+      ],
+    },
+  ]);
+  for (const probe of ['42703', 'PGRST204']) {
+    const { db } = transport({ probe });
+    assert.equal((await readCommunityRows(db, 'home-example', 'punishments')).levels, false);
+  }
+  await assert.rejects(
+    readCommunityRows(transport({ probe: 'test' }).db, 'home-example', 'punishments'),
+    { message: 'probe failed' },
+  );
+  // Other views do not pay for the probe.
+  const points = transport();
+  await readCommunityRows(points.db, 'home-example', 'points');
+  assert.equal(points.probes.length, 0);
 });

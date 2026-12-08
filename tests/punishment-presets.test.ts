@@ -39,7 +39,7 @@ test('Predefined consequences: members manage a per-home list without touching h
   await assert.rejects(save(randomUUID(), 0, 'limpiar LA cocina'), /duplicate_preset/);
   await assert.rejects(save(randomUUID(), 0, '   '), /invalid_preset/);
   await assert.rejects(save(randomUUID(), 0, 'x'.repeat(501)), /invalid_preset/);
-  await assert.rejects(save(randomUUID(), 0, 'Otro', 'medium'), /invalid_preset/);
+  await assert.rejects(save(randomUUID(), 0, 'Otro', 'extreme'), /invalid_preset/);
   await as(a);
   assert.equal(await save(kitchen, 1, 'Limpiar la cocina y el horno', 'heavy'), kitchen);
   await assert.rejects(save(kitchen, 1, 'Viejo'), /stale_version/);

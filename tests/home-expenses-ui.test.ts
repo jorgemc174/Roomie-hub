@@ -79,6 +79,9 @@ function reads(tables: Record<string, unknown[]>, failed?: string) {
         in(...args: unknown[]) {
           return record('in', args);
         },
+        not(...args: unknown[]) {
+          return record('not', args);
+        },
         lte(...args: unknown[]) {
           return record('lte', args);
         },
@@ -185,6 +188,9 @@ test('Home prioritizes operational summaries, keeps one tasks/shopping destinati
       '@/components/ui/upcoming-event': {
         UpcomingEvent: () => createElement('p', null, t.nextEvent),
       },
+      '@/components/recent-activity': {
+        RecentActivity: () => createElement('p', null, t.recentActivity),
+      },
       'next/link': { default: Link },
       'lucide-react': { UserPlus: () => null, ArrowUpRight: () => null, House: () => null },
       '@/lib/data': {
@@ -218,6 +224,139 @@ test('Home prioritizes operational summaries, keeps one tasks/shopping destinati
     const balancePanel = html.slice(html.indexOf('<section class="panel balance-panel"'));
     assert.ok(balancePanel.slice(0, balancePanel.indexOf('</section>')).includes('create=expense'));
     assert.ok(!html.includes(t.workspaceBody));
+    // PA 4376: recent activity follows the summary cards, before the housemates.
+    assert.ok(html.includes(t.recentActivity));
+    assert.ok(html.indexOf(t.recentActivity) > html.indexOf('class="dashboard-summaries"'));
+  }
+});
+
+test('PA 4376: recent activity merges the newest home events with who and when, linking to each section', async () => {
+  const { History } = await import('lucide-react');
+  for (const locale of ['es', 'en'] as const) {
+    const t = locale === 'es' ? es : en;
+    for (const mode of ['populated', 'empty', 'error'] as const) {
+      const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+      const db = reads(
+        mode === 'empty'
+          ? {}
+          : {
+              expenses: [
+                {
+                  id: 'e1',
+                  title: 'Internet',
+                  amount: 3990,
+                  currency: 'EUR',
+                  created_by_name: 'Ana',
+                  created_at: minutesAgo(5),
+                },
+              ],
+              settlements: [
+                {
+                  id: 's1',
+                  from_name: 'Pablo',
+                  to_name: 'Ana',
+                  amount: 1000,
+                  currency: 'EUR',
+                  created_at: minutesAgo(600),
+                },
+              ],
+              chore_instances: [
+                {
+                  id: 'c1',
+                  task_name: 'Cocina',
+                  completed_by_name: 'Lucía',
+                  completed_at: minutesAgo(1),
+                },
+              ],
+              reservations: [
+                {
+                  id: 'r1',
+                  resource_name: 'Lavadora',
+                  title: '',
+                  created_by_name: 'Carlos',
+                  created_at: minutesAgo(3000),
+                  starts_at: '2040-01-01T12:30:00Z',
+                },
+              ],
+              activities: [
+                {
+                  id: 'a1',
+                  title: 'Cena',
+                  created_by_name: 'Ana',
+                  created_at: minutesAgo(30),
+                  starts_at: '2040-02-01T19:00:00Z',
+                },
+              ],
+            },
+        mode === 'error' ? 'settlements' : undefined,
+      );
+      const { RecentActivity, latestActivity } = await component<{
+        RecentActivity: (props: { homeId: string }) => Promise<ReactNode>;
+        latestActivity: (items: { id: string; at: string }[], limit?: number) => { id: string }[];
+      }>('src/components/recent-activity.tsx', {
+        'lucide-react': { History },
+        'next/link': { default: Link },
+        '@/lib/data': {
+          getHome: async () => ({ timezone: 'Europe/Madrid' }),
+          requireUser: async () => ({ db }),
+        },
+        '@/lib/i18n/server': { i18n: async () => ({ locale, t }) },
+        '@/lib/timezones': { homeDate },
+        '@/features/expenses/money': money,
+      });
+      const html = renderToStaticMarkup(await RecentActivity({ homeId: 'test' }));
+      assert.ok(html.includes(t.recentActivity));
+      if (mode === 'populated') {
+        const order = ['Cocina', 'Internet', 'Cena', 'Pablo', 'Lavadora'].map((x) =>
+          html.indexOf(x),
+        );
+        assert.ok(order.every((i) => i > 0));
+        assert.deepEqual(
+          [...order].sort((a, b) => a - b),
+          order,
+        );
+        assert.ok(html.includes('Lucía'));
+        assert.ok(html.includes('href="/homes/test/expenses#expense-e1"'));
+        assert.ok(html.includes('href="/homes/test/community?tab=tasks&amp;view=all"'));
+        assert.ok(html.includes('?month=2040-01&amp;day=2040-01-01'));
+        assert.ok(html.includes('payments=history#payment-history'));
+        assert.equal((html.match(/<time /g) ?? []).length, 5);
+      } else if (mode === 'empty') {
+        assert.ok(html.includes(t.recentActivityEmpty));
+      } else {
+        assert.ok(html.includes('role="alert"'));
+        assert.ok(!html.includes('Internet'));
+      }
+      // Bounded reads only: every source is filtered by home and limited.
+      for (const table of [
+        'expenses',
+        'settlements',
+        'chore_instances',
+        'reservations',
+        'activities',
+      ])
+        assert.ok(
+          db.calls.some((c) => c.table === table && c.method === 'limit' && c.args[0] === 6) &&
+            db.calls.some(
+              (c) =>
+                c.table === table &&
+                c.method === 'eq' &&
+                c.args[0] === 'home_id' &&
+                c.args[1] === 'test',
+            ),
+        );
+      const many = Array.from({ length: 9 }, (_, i) => ({
+        id: `x${i}`,
+        at: new Date(2040, 0, 1 + i).toISOString(),
+      }));
+      // Arrays from the VM context have another prototype: compare their contents.
+      assert.equal(
+        latestActivity(many)
+          .map((x) => x.id)
+          .join(),
+        'x8,x7,x6,x5,x4,x3',
+      );
+    }
   }
 });
 
@@ -301,6 +440,7 @@ async function expensesPage(
   balance = '1250',
   empty = false,
   activity: ExpenseActivity[] = [],
+  settled: string[] = [],
 ) {
   const db = {
     ...reads({
@@ -334,6 +474,40 @@ async function expensesPage(
           ],
       expense_splits: [
         { expense_id: 'expense', user_id: 'me', user_name: 'Pat', amount: 1250, weight: 1 },
+        { expense_id: 'rent', user_id: 'me', user_name: 'Pat', amount: 2500, weight: 1 },
+        { expense_id: 'rent', user_id: 'other', user_name: 'Sam', amount: 2500, weight: 1 },
+      ],
+      recurring_expenses: [
+        {
+          id: 'internet',
+          kind: 'fixed',
+          frequency: 'monthly',
+          every_n: 1,
+          next_date: '2026-12-15',
+          active: true,
+          version: 1,
+          template: { title: 'Internet', amount: '3990', payer: 'me', participants: [] },
+        },
+        {
+          id: 'power',
+          kind: 'variable',
+          frequency: 'monthly',
+          every_n: 2,
+          next_date: '2027-01-10',
+          active: true,
+          version: 1,
+          template: { title: 'Power', amount: '', payer: 'me', participants: [] },
+        },
+        {
+          id: 'cleaning',
+          kind: 'fixed',
+          frequency: 'weekly',
+          every_n: 1,
+          next_date: '2026-12-09',
+          active: false,
+          version: 1,
+          template: { title: 'Cleaning', amount: '2000', payer: 'me', participants: [] },
+        },
       ],
       expense_attachments: [{ id: 'receipt', expense_id: 'expense' }],
       settlements: [
@@ -386,7 +560,7 @@ async function expensesPage(
                   },
                 ]
               : name === 'settled_expense_ids'
-                ? []
+                ? settled
                 : { more: true },
     }),
   };
@@ -607,5 +781,47 @@ test('activity renders revision time and payment time in the home timezone in bo
     assert.ok(html.includes(messages.expenseMessages(locale).paymentRecorded));
     assert.ok(html.indexOf('Edited dinner') < html.indexOf('Sam'));
     assert.ok(!html.includes(messages.expenseMessages(locale).noHistory));
+  }
+});
+
+test('PA 4286/4287: recurring cards show amount, frequency and next date; movements show payer, amount and payment status', async () => {
+  for (const locale of ['es', 'en'] as const) {
+    const t = messages.expenseMessages(locale);
+    const summary = (html: string, id: string) => {
+      const card = html.slice(html.indexOf(`id="recurring-${id}"`));
+      return card.slice(0, card.indexOf('</summary>'));
+    };
+    const recurring = await expensesPage(locale, { tab: 'recurring' });
+    const internet = summary(recurring, 'internet');
+    assert.ok(internet.includes('Internet'));
+    assert.ok(internet.includes(money.formatMoney('3990', 'EUR', locale)));
+    assert.ok(internet.includes(t.everyMonth));
+    assert.ok(internet.includes(t.next));
+    const power = summary(recurring, 'power');
+    assert.ok(power.includes(t.variable));
+    assert.ok(power.includes(t.everyMonths.replace('{n}', '2')));
+    const cleaning = summary(recurring, 'cleaning');
+    assert.ok(cleaning.includes(t.everyWeek));
+    assert.ok(cleaning.includes(t.inactive));
+    for (const settled of [[], ['rent']]) {
+      const html = await expensesPage(locale, { tab: 'expenses' }, '1250', false, [], settled);
+      const row = (id: string) => {
+        const start = html.slice(html.indexOf(`id="expense-${id}"`));
+        return start.slice(0, start.indexOf('</section>'));
+      };
+      // Rent is shared with Sam: pending until a later payment links them.
+      const rent = row('rent');
+      assert.ok(rent.includes(`${t.paidBy}: Pat`));
+      assert.ok(rent.includes(money.formatMoney(5000, 'EUR', locale)));
+      assert.ok(
+        rent.includes(
+          settled.length
+            ? `class="badge completed"><span class="sr-only">${t.paymentStatus}: </span>${t.statusSettled}`
+            : `class="badge pending"><span class="sr-only">${t.paymentStatus}: </span>${t.statusPending}`,
+        ),
+      );
+      // Groceries only involve the payer: nothing is owed, so it is settled.
+      assert.ok(row('expense').includes(t.statusSettled));
+    }
   }
 });
