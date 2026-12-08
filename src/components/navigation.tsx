@@ -12,7 +12,7 @@ export const modules = [
   { key: 'chat', icon: MessageCircle },
 ] as const;
 const sections = [{ key: 'home', icon: House } as const, ...modules];
-type PopoverKey = 'calendar' | 'expenses' | 'community';
+type PopoverKey = 'calendar' | 'expenses' | 'community' | 'chat';
 const COMPACT_MEDIA = '(max-width: 1050px)';
 
 function subscribeCompact(onStoreChange: () => void) {
@@ -47,6 +47,12 @@ function subTabsFor(homeId: string, key: PopoverKey, t: Messages) {
       { id: 'shopping', href: `${base}/expenses?tab=shopping`, label: t.navShopping },
     ];
   }
+  if (key === 'chat') {
+    return [
+      { id: 'chat', href: `${base}/chat`, label: t.navHomeChat },
+      { id: 'assistant', href: `${base}/assistant`, label: t.navAssistant },
+    ];
+  }
   return [
     { id: 'points', href: `${base}/community?tab=points`, label: t.navRanking },
     { id: 'tasks', href: `${base}/community?tab=tasks`, label: t.navTasks },
@@ -56,6 +62,7 @@ function subTabsFor(homeId: string, key: PopoverKey, t: Messages) {
 
 function isSubTabCurrent(pathname: string, homeId: string, key: PopoverKey, id: string): boolean {
   if (typeof window === 'undefined') return false;
+  if (key === 'chat') return pathname.startsWith(`/homes/${homeId}/${id}`);
   const search = new URLSearchParams(window.location.search);
   if (key === 'calendar' && pathname === `/homes/${homeId}/calendar`) {
     const view = search.get('view') || 'month';
@@ -208,8 +215,13 @@ function InteractiveNavigation({ homeId, t }: { homeId: string; t: Messages }) {
     <nav className="side-nav" aria-label={t.home} ref={navRef}>
       {sections.map(({ key, icon: Icon }) => {
         const href = `/homes/${homeId}${key === 'home' ? '' : `/${key}`}`;
-        const active = pathname === href || (key !== 'home' && pathname.startsWith(`${href}/`));
-        const hasSubTabs = key === 'calendar' || key === 'expenses' || key === 'community';
+        // El asistente IA (UT 381) forma parte de la sección Chat.
+        const active =
+          pathname === href ||
+          (key !== 'home' && pathname.startsWith(`${href}/`)) ||
+          (key === 'chat' && pathname.startsWith(`/homes/${homeId}/assistant`));
+        const hasSubTabs =
+          key === 'calendar' || key === 'expenses' || key === 'community' || key === 'chat';
         const subKey = hasSubTabs ? (key as PopoverKey) : null;
         const isOpen = subKey !== null && openSection === subKey;
         return (

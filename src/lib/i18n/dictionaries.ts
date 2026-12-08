@@ -193,6 +193,8 @@ export const es = {
   navRanking: 'Puntos y ranking',
   navTasks: 'Tareas',
   navPunishments: 'Castigos',
+  navHomeChat: 'Chat del piso',
+  navAssistant: 'Asistente IA',
   quickSections: 'Accesos rápidos',
 } as const;
 type Dictionary = { [K in keyof typeof es]: K extends 'days' ? readonly string[] : string };
@@ -385,6 +387,8 @@ export const en: Dictionary = {
   navRanking: 'Points & ranking',
   navTasks: 'Tasks',
   navPunishments: 'Punishments',
+  navHomeChat: 'Home chat',
+  navAssistant: 'AI assistant',
   quickSections: 'Quick jump',
 };
 export type Locale = 'es' | 'en';
