@@ -1771,3 +1771,56 @@ html[data-sheet-locks] body {
     animation: none;
   }
 }
+
+/* PA 4286/4287: recurring cards and movements show their key data at a glance. */
+.recurring-meta {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.expense-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* PA 4376: recent activity on Inicio, one tappable row per event. */
+.recent-activity {
+  margin-bottom: var(--space-6);
+}
+.recent-activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.recent-activity-list li + li {
+  border-top: 1px solid var(--line);
+}
+.recent-activity-list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-height: 44px;
+  padding-block: var(--space-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+.recent-activity-list a > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.recent-activity-list a:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.recent-activity-list time {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

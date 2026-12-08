@@ -370,9 +370,27 @@ export async function ExpensesPage({
                 <div className="section-heading options-heading">
                   <div>
                     <h2>{e.title}</h2>
-                    <strong className="tone-money">
-                      {formatMoney(e.amount, e.currency, locale)}
-                    </strong>
+                    <p className="expense-amount-row">
+                      <strong className="tone-money">
+                        {formatMoney(e.amount, e.currency, locale)}
+                      </strong>
+                      {/* PA 4287: settled once a later payment links its parties, or
+                          when nobody but the payer shares it. */}
+                      {settledIds.has(e.id) ||
+                      !splits.some(
+                        (s) => s.expense_id === e.id && s.user_id !== e.payer && s.amount > 0,
+                      ) ? (
+                        <span className="badge completed">
+                          <span className="sr-only">{t.paymentStatus}: </span>
+                          {t.statusSettled}
+                        </span>
+                      ) : (
+                        <span className="badge pending">
+                          <span className="sr-only">{t.paymentStatus}: </span>
+                          {t.statusPending}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <OptionsMenu label={`${e.title}: ${t.options}`}>
                     <details>
@@ -431,7 +449,7 @@ export async function ExpensesPage({
                   </OptionsMenu>
                 </div>
                 <p>
-                  {date(e.expense_date)} · {e.payer_name} ·{' '}
+                  {date(e.expense_date)} · {t.paidBy}: {e.payer_name} ·{' '}
                   <CategoryLabel category={e.category} locale={locale} />
                 </p>
                 <details>
@@ -622,10 +640,26 @@ export async function ExpensesPage({
             ))}
           {recurring.map((r) => (
             <details className="panel" key={r.id} id={`recurring-${r.id}`}>
+              {/* PA 4286: name, amount (or variable), frequency and next date without opening it. */}
               <summary>
-                {r.template.title} ·{' '}
-                <span className="badge recurring">{r.active ? t.active : t.inactive}</span> ·{' '}
-                {t.next}: {date(r.next_date)}
+                <strong>{r.template.title}</strong>{' '}
+                <span className={r.active ? 'badge recurring' : 'badge cancelled'}>
+                  {r.active ? t.active : t.inactive}
+                </span>
+                <span className="recurring-meta">
+                  <span className="tone-money">
+                    {r.kind === 'variable' || !r.template.amount
+                      ? t.variable
+                      : formatMoney(r.template.amount, home.currency, locale)}
+                  </span>{' '}
+                  ·{' '}
+                  {r.frequency === 'weekly'
+                    ? t.everyWeek
+                    : r.every_n === 1
+                      ? t.everyMonth
+                      : t.everyMonths.replace('{n}', String(r.every_n))}{' '}
+                  · {t.next}: {date(r.next_date)}
+                </span>
               </summary>
               {(!people.some((p) => p.id === r.template.payer) ||
                 !r.template.participants.some((p) => people.some((m) => m.id === p.user_id))) && (

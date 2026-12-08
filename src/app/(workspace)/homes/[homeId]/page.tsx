@@ -9,6 +9,7 @@ import { getHome, getProfile, getMembers, requireUser, signedImage } from '@/lib
 import { i18n } from '@/lib/i18n/server';
 import { OrganizationSummary } from '@/features/organization/summary';
 import { UpcomingEvent } from '@/components/ui/upcoming-event';
+import { RecentActivity } from '@/components/recent-activity';
 
 function SummaryFallback() {
   return (
@@ -69,6 +70,9 @@ export default async function HomePage({ params }: { params: Promise<{ homeId: s
           <CommunitySummary homeId={homeId} />
         </Suspense>
       </div>
+      <Suspense fallback={<SummaryFallback />}>
+        <RecentActivity homeId={homeId} />
+      </Suspense>
       <div className="dashboard-people">
         <HomeMembers members={members} currentUserId={user.id} t={t} locale={locale}>
           <Link className="text-link home-invitation" href={`/homes/${homeId}/settings`}>
