@@ -61,10 +61,10 @@ export default async function HomePage({ params }: { params: Promise<{ homeId: s
           <OrganizationSummary homeId={homeId} />
         </Suspense>
         <Suspense fallback={<SummaryFallback />}>
-          <ExpenseSummary homeId={homeId} />
+          <UpcomingEvent homeId={homeId} />
         </Suspense>
         <Suspense fallback={<SummaryFallback />}>
-          <UpcomingEvent homeId={homeId} />
+          <ExpenseSummary homeId={homeId} />
         </Suspense>
         <Suspense fallback={<SummaryFallback />}>
           <CommunitySummary homeId={homeId} />

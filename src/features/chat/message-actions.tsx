@@ -6,7 +6,7 @@ import { chatMessages } from './messages';
 import { emojis, type ChatPage } from './models';
 
 /**
- * WhatsApp-style message menu: a small chevron in the bubble corner (also opened by long-press or
+ * Message menu: a small chevron next to the bubble (also opened by long-press or
  * right-click on the bubble) with quick reactions and the message actions. Built on <details> so it
  * works without JavaScript and keeps keyboard access.
  */
@@ -86,6 +86,11 @@ export function MessageActions({
         );
         // Open towards the side with room so the menu never leaves the screen.
         setStart(box.right < 260);
+        requestAnimationFrame(() =>
+          details
+            .querySelector('.message-actions-body')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+        );
       }}
     >
       <summary>

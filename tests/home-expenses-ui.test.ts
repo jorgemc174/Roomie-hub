@@ -11,7 +11,10 @@ import { createElement, Suspense, type ReactNode } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Link from 'next/link';
+import * as lucide from 'lucide-react';
 import { CalendarDays, ListChecks, Wallet } from 'lucide-react';
+import * as eventArt from '../src/components/ui/event-art';
+import { avatarInitials } from '../src/lib/profile-validation';
 import { PageHeader } from '../src/components/ui/page-header';
 import { CreatePanel } from '../src/components/ui/create-panel';
 import { EmptyState } from '../src/components/ui/empty-state';
@@ -360,10 +363,10 @@ test('PA 4376: recent activity merges the newest home events with who and when, 
   }
 });
 
-test('next event compares reservations/activities, uses the home timezone, and handles empty/failed reads', async () => {
+test('next event prefers shared plans over bookings, uses the home timezone, and handles empty/failed reads', async () => {
   for (const locale of ['es', 'en'] as const) {
     const t = locale === 'es' ? es : en;
-    for (const mode of ['populated', 'empty', 'error'] as const) {
+    for (const mode of ['plan', 'booking', 'empty', 'error'] as const) {
       const db = reads(
         mode === 'empty'
           ? {}
@@ -376,28 +379,49 @@ test('next event compares reservations/activities, uses the home timezone, and h
                   starts_at: '2040-01-01T12:30:00Z',
                 },
               ],
-              activities: [{ id: 'a', title: 'Dinner', starts_at: '2040-01-01T13:30:00Z' }],
+              ...(mode !== 'booking' && {
+                activities: [
+                  {
+                    id: 'a',
+                    title: 'Christmas dinner',
+                    location: 'Living room',
+                    starts_at: '2040-01-01T13:30:00Z',
+                  },
+                ],
+              }),
+              activity_members: [{ user_id: 'u', user_name: 'Nerea Gil' }],
             },
         mode === 'error' ? 'activities' : undefined,
       );
       const { UpcomingEvent } = await component<{
         UpcomingEvent: (props: { homeId: string }) => Promise<ReactNode>;
       }>('src/components/ui/upcoming-event.tsx', {
-        'lucide-react': { CalendarDays },
+        'lucide-react': lucide,
         'next/link': { default: Link },
         '@/lib/data': {
           getHome: async () => ({ timezone: 'Pacific/Auckland' }),
+          getMembers: async () => [],
           requireUser: async () => ({ db }),
+          signedImages: async () => new Map(),
         },
+        '@/lib/profile-validation': { avatarInitials },
+        './event-art': eventArt,
         '@/lib/i18n/server': { i18n: async () => ({ locale, t }) },
         '@/lib/timezones': { homeDate },
         '@/features/calendar/messages': { calendarMessages },
       });
       const html = renderToStaticMarkup(await UpcomingEvent({ homeId: 'test' }));
       assert.equal((html.match(/<a\b/g) ?? []).length, 1);
-      if (mode === 'populated') {
+      if (mode === 'plan') {
+        assert.ok(html.includes('Christmas dinner'));
+        assert.ok(html.includes('event-festive'));
+        assert.ok(html.includes('Living room'));
+        assert.ok(html.includes(t.eventGoing.replace('{count}', '1')));
+        assert.ok(html.includes('NG'));
+        assert.ok(!html.includes('Laundry'));
+        assert.ok(html.includes('?month=2040-01&amp;day=2040-01-02'));
+      } else if (mode === 'booking') {
         assert.ok(html.includes('Washer · Laundry'));
-        assert.ok(!html.includes('Dinner'));
         assert.ok(html.includes('?month=2040-01&amp;day=2040-01-02'));
       } else if (mode === 'empty') {
         assert.ok(html.includes(t.noUpcomingEvents));
@@ -824,4 +848,13 @@ test('PA 4286/4287: recurring cards show amount, frequency and next date; moveme
       assert.ok(row('expense').includes(t.statusSettled));
     }
   }
+});
+
+test('the next event picks its look from the title', () => {
+  const { eventKind } = eventArt;
+  assert.equal(eventKind('Cena de Navidad del piso 🎄'), 'festive');
+  assert.equal(eventKind('Cumpleaños de Iván'), 'party');
+  assert.equal(eventKind('Noche de peli con proyector'), 'film');
+  assert.equal(eventKind('Cena de los jueves'), 'food');
+  assert.equal(eventKind('Reunión del piso'), 'plan');
 });

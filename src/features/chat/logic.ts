@@ -33,8 +33,8 @@ const groupWindowMs = 5 * 60 * 1000;
 type Row = { author_user_id: string; created_at: string; deleted_at?: string | null };
 
 /**
- * WhatsApp-style layout: a day separator before the first message of each day and consecutive
- * messages from the same author (same day, within 5 minutes) grouped under one name and tail.
+ * Conversation layout: a day separator before the first message of each day and consecutive
+ * messages from the same author (same day, within 5 minutes) grouped under one name and photo.
  */
 export function chatLayout<T extends Row>(messages: T[], timeZone: string) {
   const days = messages.map((m) => dayKey(m.created_at, timeZone));
