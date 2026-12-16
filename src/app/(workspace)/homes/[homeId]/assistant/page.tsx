@@ -1,3 +1,4 @@
+import type { Viewport } from 'next';
 import { PageHeader } from '@/components/ui/page-header';
 import { SectionTabs } from '@/components/section-tabs';
 import { getHome, requireUser } from '@/lib/data';
@@ -9,6 +10,9 @@ import { readConversation } from '@/features/assistant/server';
 import { AssistantError } from '@/features/assistant/service';
 import type { AssistantMessage } from '@/features/assistant/models';
 import '@/styles/assistant.css';
+
+// The on-screen keyboard shrinks the conversation instead of covering the composer.
+export const viewport: Viewport = { interactiveWidget: 'resizes-content' };
 
 // UT 381 · Chat con IA: conversación privada del usuario en el piso activo.
 export default async function AssistantPage({ params }: { params: Promise<{ homeId: string }> }) {
@@ -24,16 +28,17 @@ export default async function AssistantPage({ params }: { params: Promise<{ home
   } catch (error) {
     state = error instanceof AssistantError && error.code === 'migration' ? 'migration' : 'error';
   }
+  const tabs = (
+    <SectionTabs
+      label={t.tabsLabel}
+      items={[
+        { href: `/homes/${homeId}/chat`, label: t.homeChatTab, current: false },
+        { href: `/homes/${homeId}/assistant`, label: t.assistantTab, current: true },
+      ]}
+    />
+  );
   return (
-    <section className="stack">
-      <PageHeader title={t.title} description={t.body} />
-      <SectionTabs
-        label={t.tabsLabel}
-        items={[
-          { href: `/homes/${homeId}/chat`, label: t.homeChatTab, current: false },
-          { href: `/homes/${homeId}/assistant`, label: t.assistantTab, current: true },
-        ]}
-      />
+    <section className="chat-page">
       {state === 'ready' ? (
         <Assistant
           key={homeId}
@@ -41,13 +46,17 @@ export default async function AssistantPage({ params }: { params: Promise<{ home
           timezone={home.timezone}
           initial={messages}
           configured={Boolean(modelSettings())}
+          tabs={tabs}
         />
       ) : (
-        <p role="alert" className="notice error">
-          {state === 'migration' ? t.migration : t.loadError}
-        </p>
+        <div className="stack chat-failed">
+          <PageHeader title={t.title} />
+          {tabs}
+          <p role="alert" className="notice error">
+            {state === 'migration' ? t.migration : t.loadError}
+          </p>
+        </div>
       )}
-      <p className="muted text-sm">{t.privacy}</p>
     </section>
   );
 }

@@ -1,49 +1,88 @@
-/* UT 381 · Asistente IA. Reutiliza chat-shell/chat-log/chat-message/chat-composer y los tokens
-   semánticos de globals.css; aquí solo lo propio del asistente (sugerencias, tarjeta de propuesta). */
-.assistant-suggestions {
+/* UT 381 · Asistente IA. Reutiliza la pantalla del chat (chat-room, system.css); aquí solo lo propio
+   del asistente: sugerencias, avisos y tarjeta de propuesta. */
+.chat-bar .section-tabs {
   display: flex;
-  gap: var(--space-2, 8px);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding-block: 2px;
-  scrollbar-width: thin;
+  gap: 2px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 3px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--surface);
 }
-.chat-shell .assistant-suggestions button {
-  flex: 0 0 auto;
+.chat-bar .section-tabs a {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 4px 18px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  color: var(--muted);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
-.assistant-unconfigured {
+.chat-bar .section-tabs a[aria-current] {
+  border-color: var(--line);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.chat-shell.chat-room .assistant-suggestions {
+  display: flex;
+  gap: 8px;
+  margin-inline: calc(-1 * var(--chat-gutter));
+  padding: 2px var(--chat-gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.chat-shell.chat-room .assistant-suggestions button {
+  flex: 0 0 auto;
+  border-color: color-mix(in srgb, var(--lavender-ink) 18%, transparent);
+  background: var(--lavender);
+  color: var(--lavender-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chat-shell.chat-room .assistant-unconfigured {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   background: var(--peach);
   color: var(--peach-ink);
 }
-.chat-shell .assistant-message {
-  background: var(--raised);
-  box-shadow: var(--shadow-card);
-}
-.chat-shell .assistant-message.is-error {
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
-  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
-}
-.chat-shell .assistant-message.is-result {
-  border-inline-start: 4px solid var(--cta);
-}
-.chat-shell .assistant-message.is-thinking .chat-text,
-.chat-shell .chat-message.is-sending {
+.assistant-about {
+  align-self: center;
+  max-width: 58ch;
+  margin: 4px 0;
   color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-align: center;
 }
-.assistant-badge.badge {
+.assistant-avatar {
   background: var(--mint);
   color: var(--mint-ink);
 }
-.chat-message header.row {
-  margin-bottom: 6px;
+.assistant-message .chat-author {
+  color: var(--mint-ink);
+}
+.chat-shell.chat-room .assistant-message.is-error .chat-bubble {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+.chat-shell.chat-room .assistant-message.is-result .chat-bubble {
+  border-color: color-mix(in srgb, var(--cta) 55%, var(--line));
+}
+.chat-shell.chat-room .is-thinking .chat-text,
+.chat-shell.chat-room .is-sending .chat-text {
+  color: var(--muted);
 }
 .assistant-proposal {
-  margin-top: 12px;
+  margin: 10px 0 4px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--surface);
@@ -98,47 +137,33 @@
 .assistant-status.is-failed {
   color: var(--danger);
 }
-.assistant-input-row {
-  display: flex;
-  gap: 10px;
-  align-items: flex-end;
-}
-.assistant-input-row textarea {
-  flex: 1 1 auto;
-  min-height: 52px;
-  font-size: 1rem;
-}
-.chat-shell .assistant-input-row button.primary {
-  flex: 0 0 auto;
-  width: auto;
-}
 .assistant-meta {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  min-height: 1.2em;
+  padding-inline: 14px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+.assistant-meta small {
+  font-size: inherit;
+}
+.assistant-hint:empty {
+  display: none;
 }
 .assistant-hint.is-error {
   color: var(--danger);
   font-weight: 600;
 }
-.assistant-footnote {
-  line-height: 1.45;
-}
-.chat-shell.is-empty .assistant-log {
-  overflow: visible;
+@media (max-width: 700px) {
+  .chat-bar .section-tabs {
+    flex: 1;
+  }
+  .chat-bar .section-tabs a {
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 400px) {
-  .assistant-input-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .assistant-input-row textarea {
-    min-height: 84px;
-  }
-  .chat-shell .assistant-input-row button.primary {
-    width: 100%;
-  }
   .assistant-proposal {
     padding: 12px;
   }
