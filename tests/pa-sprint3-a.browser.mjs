@@ -51,7 +51,7 @@ const stubs = {
       window.log.push('read:' + (id ?? 'all'));
       await new Promise((r) => setTimeout(r, 60));
       const now = new Date().toISOString();
-      for (const n of window.notices) if (!id || n.id === id) n.read_at = n.read_at ?? now;
+      for (const n of window.notices) if (!id || [id].flat().includes(n.id)) n.read_at = n.read_at ?? now;
       return true;
     }`,
   chatActions: `
@@ -98,6 +98,9 @@ await build({
         notice('aaaaaaaa-0000-4000-8000-000000000002', 'Nuevo mensaje', 'chat', 'chat_message', minutes(90), null, 'Abre RoomieHub para ver los detalles.'),
         notice('aaaaaaaa-0000-4000-8000-000000000003', 'Asignación de tarea', 'tasks', 'task_assigned', minutes(60 * 24 * 10), minutes(60), 'Limpiar baño'),
       ];
+      if (params.get('case') === 'repeated')
+        window.notices.push(...[4, 5].map((n) =>
+          notice('aaaaaaaa-0000-4000-8000-00000000000' + n, 'Nuevo mensaje', 'chat', 'chat_message', minutes(90 + n), null, 'Abre RoomieHub para ver los detalles.')));
       const message = (id, author_user_id, author_name, body, at, extra = {}) => ({
         id, home_id: homeA, author_user_id, author_name, body, reply_to: null,
         created_at: minutes(at), edited_at: null, deleted_at: null, version: 1, pinned_at: null, pinned_by_name: null, ...extra,
@@ -350,6 +353,24 @@ try {
           'push:/homes/11111111-1111-4111-8111-111111111111/chat',
         ]);
       await expect(page.locator('.notification-card.unread')).toHaveCount(1);
+      await page.close();
+      checks++;
+    }
+    // Repeated notices share one card; opening it reads all of them at once.
+    {
+      const page = await open('view=inbox&case=repeated');
+      await expect(page.locator('.notification-card.unread')).toHaveCount(2);
+      await page
+        .getByRole('link', {
+          name: es ? '3 mensajes nuevos en el chat' : '3 new messages in the chat',
+        })
+        .click();
+      const chat = [2, 4, 5].map((n) => `aaaaaaaa-0000-4000-8000-00000000000${n}`);
+      await expect
+        .poll(() => page.evaluate(() => window.log))
+        .toEqual([`read:${chat}`, 'push:/homes/11111111-1111-4111-8111-111111111111/chat']);
+      await expect(page.locator('.notification-card.unread')).toHaveCount(1);
+      assert.ok(await noOverflow(page));
       await page.close();
       checks++;
     }

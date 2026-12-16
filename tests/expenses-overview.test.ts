@@ -257,7 +257,9 @@ test('PA1278: SSR separates the visible 50-row total from all 51 filtered expens
           getHome: async () => ({ currency: 'EUR', timezone: 'UTC' }),
           requireUser: async () => ({ db, user: { id: 'me' } }),
           getMembers: async () => [],
+          signedImages: async () => new Map(),
         },
+        '@/components/person-avatar': { PersonAvatar: () => null },
         '@/lib/i18n/server': { i18n: async () => ({ locale, t: {} }) },
         '@/lib/timezones': { homeDate: () => '2026-11-04' },
         '@/features/organization/read-rows': {
@@ -307,11 +309,14 @@ test('PA1278: SSR separates the visible 50-row total from all 51 filtered expens
       const visibleLabel = locale === 'es' ? 'Total de esta página' : 'Total on this page';
       const globalLabel =
         locale === 'es' ? 'Total de todos los gastos del filtro' : 'Total of all filtered expenses';
-      assert.ok(
+      // The page total only appears when it says something the filter total does not.
+      assert.equal(
         html.includes(
           `${visibleLabel}: <strong>${money.formatMoney(expectedPage, 'EUR', locale)}</strong>`,
         ),
+        expectedPage !== expectedFilter,
       );
+      assert.equal(html.includes(visibleLabel), expectedPage !== expectedFilter);
       assert.ok(
         html.includes(
           `${globalLabel}: <strong>${money.formatMoney(expectedFilter, 'EUR', locale)}</strong>`,

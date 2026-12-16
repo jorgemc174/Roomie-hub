@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Users,
   Wallet,
+  Settings2,
   X,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -24,6 +25,7 @@ import { safeNext } from '@/lib/validation';
 import { readNotices } from './actions';
 import { notificationMessages } from './messages';
 import {
+  groupNotices,
   noticeHref,
   noticeSummary,
   noticeTime,
@@ -64,32 +66,32 @@ const plainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 // Marks the notice read before navigating; a slow network never blocks the navigation.
-function markOpened(id: string) {
+function markOpened(ids: string[]) {
   return Promise.race([
-    readNotices(id).catch(() => false),
+    readNotices(ids.length === 1 ? ids[0] : ids).catch(() => false),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2500)),
   ]);
 }
 
 /** Opening an unread notice marks it read (PA 4277) and then follows its link. */
-function useOpenNotice(markLocal: (id: string) => void, onLeave?: () => void) {
+function useOpenNotice(markLocal: (ids: string[]) => void, onLeave?: () => void) {
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
-  const openNotice = (event: MouseEvent<HTMLAnchorElement>, n: Notice) => {
+  const openNotice = (event: MouseEvent<HTMLAnchorElement>, n: Notice, ids = [n.id]) => {
     if (n.read_at) {
       onLeave?.();
       return;
     }
     if (!plainClick(event)) {
-      markLocal(n.id);
-      void markOpened(n.id).then(announceNoticesChanged);
+      markLocal(ids);
+      void markOpened(ids).then(announceNoticesChanged);
       return;
     }
     event.preventDefault();
     if (opening) return;
     setOpening(n.id);
-    markLocal(n.id);
-    void markOpened(n.id).then(() => {
+    markLocal(ids);
+    void markOpened(ids).then(() => {
       setOpening(null);
       onLeave?.();
       announceNoticesChanged();
@@ -181,10 +183,10 @@ export function NotificationBell() {
     }
   }
   const { opening, openNotice } = useOpenNotice(
-    (id) => {
+    (ids) => {
       const readAt = new Date().toISOString();
-      setItems((rows) => rows.map((r) => (r.id === id ? { ...r, read_at: readAt } : r)));
-      setCount((value) => Math.max(0, value - 1));
+      setItems((rows) => rows.map((r) => (ids.includes(r.id) ? { ...r, read_at: readAt } : r)));
+      setCount((value) => Math.max(0, value - ids.length));
     },
     () => setOpen(false),
   );
@@ -354,11 +356,11 @@ export function Inbox({ initial }: { initial: Notice[] }) {
   );
   const refresh = useCallback(() => load(cursor), [load, cursor]);
   useNoticesRealtime(refresh);
-  async function mark(id?: string) {
+  async function markAll() {
     setPending(true);
     setError('');
     try {
-      if (!navigator.onLine || !(await readNotices(id))) throw new Error();
+      if (!navigator.onLine || !(await readNotices())) throw new Error();
       announceNoticesChanged();
       await load(cursor);
     } catch {
@@ -367,31 +369,35 @@ export function Inbox({ initial }: { initial: Notice[] }) {
       setPending(false);
     }
   }
-  const { opening, openNotice } = useOpenNotice((id) => {
+  const { opening, openNotice } = useOpenNotice((ids) => {
     const readAt = new Date().toISOString();
-    setRows((list) => list.map((r) => (r.id === id ? { ...r, read_at: readAt } : r)));
+    setRows((list) => list.map((r) => (ids.includes(r.id) ? { ...r, read_at: readAt } : r)));
   });
   const empty = !rows.length && !cursor;
   return (
     <div className="stack" aria-busy={pending}>
       <div className="notification-toolbar">
-        <AccountLink className="button secondary" href="/notifications/preferences">
-          {t.preferences}
-        </AccountLink>
         {!empty && (
-          <>
-            <button
-              className="button secondary"
-              disabled={pending || !rows.some((n) => !n.read_at)}
-              onClick={() => void mark()}
-            >
-              {t.all}
-            </button>
-            <button className="button secondary" disabled={pending} onClick={() => void load(null)}>
-              {t.recent}
-            </button>
-          </>
+          <button
+            className="button secondary"
+            disabled={pending || !rows.some((n) => !n.read_at)}
+            onClick={() => void markAll()}
+          >
+            {t.all}
+          </button>
         )}
+        {cursor && (
+          <button className="button secondary" disabled={pending} onClick={() => void load(null)}>
+            {t.recent}
+          </button>
+        )}
+        <AccountLink
+          className="button secondary notification-settings"
+          href="/notifications/preferences"
+        >
+          <Settings2 size={18} aria-hidden="true" />
+          <span>{t.preferences}</span>
+        </AccountLink>
       </div>
       {pending && (
         <p className="ui-inline-loading" role="status">
@@ -403,38 +409,43 @@ export function Inbox({ initial }: { initial: Notice[] }) {
       {!rows.length && !pending && (
         <EmptyState title={t.empty} description={t.emptyHint} icon={<BellOff size={24} />} />
       )}
-      {rows.map((n) => (
-        <article
-          key={n.id}
-          className={`panel notification-card ${!n.read_at ? 'unread' : ''}`}
-          aria-busy={opening === n.id}
-        >
-          <h2>
-            <NoticeIcon category={n.category} label={t[n.category]} />
-            <Link href={safeNext(noticeHref(n))} onClick={(event) => openNotice(event, n)}>
-              {n.title}
-            </Link>
-            {!n.read_at && (
-              <span className="unread-dot" role="img" aria-label={t.unread}>
-                ●
-              </span>
-            )}
-          </h2>
-          {noticeSummary(n, t.events) && <p>{noticeSummary(n, t.events)}</p>}
-          {opening === n.id ? (
-            <span className="muted text-sm" role="status">
-              {t.opening}
-            </span>
-          ) : (
-            <NoticeTime value={n.created_at} locale={locale} />
-          )}
-          {!n.read_at && (
-            <button className="button secondary" disabled={pending} onClick={() => void mark(n.id)}>
-              {t.read}
-            </button>
-          )}
-        </article>
-      ))}
+      <div className="notification-list">
+        {groupNotices(rows).map(({ first: n, ids }) => {
+          const summary = ids.length === 1 && noticeSummary(n, t.events);
+          const grouped = !n.read_at && t.groups[n.event_type];
+          return (
+            <article
+              key={n.id}
+              className={`panel notification-card ${!n.read_at ? 'unread' : ''}`}
+              aria-busy={opening === n.id}
+            >
+              <NoticeIcon category={n.category} label={t[n.category]} />
+              <h2>
+                <Link href={safeNext(noticeHref(n))} onClick={(event) => openNotice(event, n, ids)}>
+                  {ids.length === 1
+                    ? n.title
+                    : grouped
+                      ? grouped.replace('{n}', String(ids.length))
+                      : `${n.title} (${ids.length})`}
+                </Link>
+              </h2>
+              {!n.read_at && (
+                <span className="unread-dot" role="img" aria-label={t.unread}>
+                  ●
+                </span>
+              )}
+              {summary && <p>{summary}</p>}
+              {opening === n.id ? (
+                <span className="muted text-sm" role="status">
+                  {t.opening}
+                </span>
+              ) : (
+                <NoticeTime value={n.created_at} locale={locale} />
+              )}
+            </article>
+          );
+        })}
+      </div>
       {!empty && (
         <button
           className="button secondary"

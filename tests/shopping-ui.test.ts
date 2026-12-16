@@ -43,7 +43,11 @@ async function shoppingControls(react = React) {
 
 // Render the actual server page with read dependencies isolated from remote accounts.
 // Action dispatch and client interactions have separate tests.
-async function shoppingPage(locale: 'es' | 'en', completed: boolean) {
+async function shoppingPage(
+  locale: 'es' | 'en',
+  completed: boolean,
+  extra: { lists?: unknown[]; items?: unknown[] } = {},
+) {
   const container = ({ children }: { children?: ReactNode }) =>
     createElement('div', null, children);
   const dependencies: Record<string, unknown> = {
@@ -93,6 +97,7 @@ async function shoppingPage(locale: 'es' | 'en', completed: boolean) {
                 data:
                   key === 'lists'
                     ? [
+                        ...(extra.lists ?? []),
                         {
                           id: 'new-list',
                           name: 'Groceries',
@@ -101,6 +106,7 @@ async function shoppingPage(locale: 'es' | 'en', completed: boolean) {
                       ]
                     : key === 'items'
                       ? [
+                          ...(extra.items ?? []),
                           {
                             id: 'milk',
                             name: 'Milk',
@@ -177,6 +183,31 @@ test('open shopping list retains editing and stable focus target; creation requi
     const createForm = html.slice(html.indexOf('<form'), html.indexOf('</form>'));
     assert.ok(createForm.includes('required'));
     assert.ok(createForm.includes('aria-invalid="false"'));
+  }
+});
+
+test('pending lists and products come first; purchased lists fold into one line', async () => {
+  for (const locale of ['es', 'en'] as const) {
+    const t = organizationMessages(locale);
+    const html = await shoppingPage(locale, false, {
+      lists: [{ id: 'old', name: 'Old list', completed_at: '2026-11-01T12:00:00Z' }],
+      items: [
+        { id: 'bread', name: 'Bread', shopping_list_id: 'new-list', purchased: true },
+        { id: 'rice', name: 'Rice', shopping_list_id: 'old', purchased: true },
+      ],
+    });
+    const order = ['Milk', 'Bread', `<h2>${t.purchasedLists}</h2>`, 'Old list', 'Rice'].map((x) =>
+      html.indexOf(x),
+    );
+    assert.ok(order.every((i) => i > 0));
+    assert.deepEqual(
+      [...order].sort((a, b) => a - b),
+      order,
+    );
+    assert.match(html, /<details id="shopping-old" tabindex="-1"><summary>/i);
+    const line = html.slice(html.indexOf('id="shopping-old"')).split('</summary>')[0];
+    assert.ok(line.includes(t.productCountOne));
+    assert.ok(!line.includes('Rice'));
   }
 });
 

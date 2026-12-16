@@ -87,16 +87,18 @@ const punishment = (
   version: 1,
 });
 
-function db(balances: models.CommunityBalance[]) {
+function db(balances: models.CommunityBalance[], ratings: unknown[] = []) {
   const chain: Record<string, unknown> = {};
   for (const method of ['select', 'eq', 'is', 'order', 'range']) chain[method] = () => chain;
   chain.then = (resolve: (value: unknown) => unknown) =>
-    Promise.resolve(resolve({ data: [], error: null }));
+    Promise.resolve(resolve({ data: ratings, error: null }));
   return {
     rpc: async (name: string) =>
       name === 'community_balances'
         ? { data: balances, error: null }
-        : { data: { more: false }, error: null },
+        : name === 'rating_author_labels'
+          ? { data: [], error: null }
+          : { data: { more: false }, error: null },
     from: () => chain,
   };
 }
@@ -125,6 +127,7 @@ async function renderPage(
   tab = 'punishments',
   levels = true,
   search: Record<string, string> = {},
+  ratings: unknown[] = [],
 ) {
   const balances = [balance(me, 'Jorge', 2), balance(other, 'Ana', 0)];
   const { CommunityPage } = await component<{
@@ -142,12 +145,13 @@ async function renderPage(
       SavedNotice: ({ children }: { children: ReactNode }) =>
         createElement('div', { className: 'saved-notice' }, children),
     },
+    '@/components/person-avatar': { PersonAvatar: () => null },
     'next/link': { default: Link },
     '@/lib/data': {
       getHome: async () => ({ id: homeId, timezone: 'Europe/Madrid' }),
       getMembers: async () => [],
-      requireUser: async () => ({ user: { id: me }, db: db(balances) }),
-      signedImage: async () => null,
+      requireUser: async () => ({ user: { id: me }, db: db(balances, ratings) }),
+      signedImages: async () => new Map(),
     },
     '@/lib/i18n/server': { i18n: async () => ({ locale, t: {} }) },
     './queries': {
@@ -518,5 +522,46 @@ test('PA 4279: without migration 202612080020 the tab explains it and keeps the 
     assert.ok(!html.includes('value="medium"'));
     assert.ok(html.includes('data-operation="punishment"'));
     assert.ok(html.includes(t.addPreset));
+  }
+});
+
+test('points show the latest movements and fold the rest of the page behind «Ver más»', async () => {
+  const rating = (i: number) => ({
+    id: `r${i}`,
+    target_user_id: other,
+    target_name: 'Ana',
+    kind: i % 2 ? 'positive' : 'negative',
+    source: 'manual',
+    reason_name: `Motivo ${i}`,
+    custom_text: '',
+    effective_at: '2026-11-20T10:00:00Z',
+    version: 1,
+    deleted_at: null,
+    attachment_path: null,
+  });
+  for (const locale of ['es', 'en'] as const) {
+    const t = communityMessages(locale);
+    const render = (n: number, search = {}) =>
+      renderPage(
+        locale,
+        [],
+        [],
+        'points',
+        true,
+        search,
+        Array.from({ length: n }, (_, i) => rating(i)),
+      );
+    const html = await render(11);
+    const more = html.indexOf('<details class="row-more">');
+    assert.ok(html.indexOf('id="rating-r7"') < more && more < html.indexOf('id="rating-r8"'));
+    assert.ok(html.includes(t.showMore.replace('{n}', '3')));
+    assert.equal((html.match(/id="rating-/g) ?? []).length, 11);
+    // Every row keeps its own menu, its sign in words and its author.
+    const row = html.slice(html.indexOf('id="rating-r8"'));
+    assert.ok(row.includes('data-operation="delete"'));
+    assert.ok(row.includes(`<span class="sr-only">${t.negative}</span>`));
+    assert.ok(row.includes(t.anonymousAuthor));
+    assert.ok(!(await render(8)).includes('row-more'));
+    assert.ok(!(await render(11, { page: '1' })).includes('row-more'));
   }
 });

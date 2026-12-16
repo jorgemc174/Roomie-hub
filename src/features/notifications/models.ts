@@ -74,6 +74,27 @@ export function noticeSummary(
   return events[n.event_type] ?? '';
 }
 
+export type NoticeGroup = { first: Notice; ids: string[] };
+// Repeated notices that say the same and open the same place become one card, at the newest
+// position. Unread ones are gathered across the page; read ones only while they are adjacent,
+// so the history keeps its order.
+export function groupNotices(rows: readonly Notice[]): NoticeGroup[] {
+  const groups: (NoticeGroup & { key: string })[] = [];
+  for (const n of rows) {
+    const key = JSON.stringify([
+      n.read_at ? 'read' : 'unread',
+      n.event_type,
+      n.title,
+      genericBodies.has(n.body) ? '' : n.body,
+      noticeHref(n),
+    ]);
+    const previous = n.read_at ? groups.at(-1) : groups.find((g) => g.key === key);
+    if (previous?.key === key) previous.ids.push(n.id);
+    else groups.push({ key, first: n, ids: [n.id] });
+  }
+  return groups.map(({ first, ids }) => ({ first, ids }));
+}
+
 const relativeSteps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],
   ['hour', 60 * 60],

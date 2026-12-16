@@ -1,6 +1,6 @@
 import { ConfirmDelete } from '@/components/ui/confirm-delete';
 import { CategoryFilter } from './category-filter';
-import { CategoryLabel, CategorySummary } from './category-summary';
+import { CategoryIcon, CategoryLabel, CategorySummary } from './category-summary';
 import { CreatePanel } from '@/components/ui/create-panel';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ExpensesNav, ExpensesOptions } from './nav';
@@ -9,7 +9,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import { PendingOccurrence } from './pending-occurrence';
 import { SectionDisclosure } from '@/components/section-disclosure';
 import Link from 'next/link';
-import { getHome, getMembers, requireUser } from '@/lib/data';
+import { PersonAvatar } from '@/components/person-avatar';
+import { getHome, getMembers, requireUser, signedImages } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { ActionForm } from '@/components/action-form';
 import { readRows as paginatedRows } from '@/features/organization/read-rows';
@@ -220,6 +221,12 @@ export async function ExpensesPage({
   const me = balances.find((b) => b.user_id === user.id)?.balance ?? '0',
     suggestions = suggestPayments(balances),
     people = members.map((m) => ({ id: m.user_id, name: m.profiles?.name ?? 'Roomie' }));
+  const avatarPaths = new Map(members.map((m) => [m.user_id, m.profiles?.avatar_path]));
+  const avatars =
+    tab === 'balances' ? await signedImages('avatars', [...avatarPaths.values()]) : null;
+  const avatar = (userId: string, name: string) => (
+    <PersonAvatar name={name} url={avatars?.get(avatarPaths.get(userId) ?? '')} />
+  );
   const props = {
     homeId,
     currency: home.currency,
@@ -232,6 +239,14 @@ export async function ExpensesPage({
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
       new Date(d + 'T12:00:00Z'),
     );
+  // Rows skip the year while it is the current one.
+  const shortDate = (d: string) =>
+    new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: d.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(d + 'T12:00:00Z'));
   const timestamp = (value: string) =>
     new Intl.DateTimeFormat(locale, {
       dateStyle: 'medium',
@@ -320,165 +335,190 @@ export async function ExpensesPage({
               />
             )}
           </CreatePanel>
-          <CategoryFilter key={category ?? 'all'} action={base}>
-            <input type="hidden" name="tab" value="expenses" />
-            <label>
-              {t.categoryFilter}
-              <select
-                name="category"
-                defaultValue={category ?? ''}
-                aria-describedby="category-filter-help"
-              >
-                <option value="">{t.allCategories}</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryNames[locale][c]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span id="category-filter-help" className="muted">
-              {t.categoryFilterHelp}
-            </span>
-            <noscript>
-              <button className="button secondary" type="submit">
-                {t.applyFilter}
-              </button>
-            </noscript>
-            {category && (
-              <Link className="text-link" href={base}>
-                {t.clearFilter}
-              </Link>
-            )}
-          </CategoryFilter>
-          <p>
-            {t.pageTotal}: <strong>{formatMoney(pageTotal, home.currency, locale)}</strong>
-          </p>
-          <p>
-            {t.listedTotal}: <strong>{formatMoney(summary.total, home.currency, locale)}</strong>
-          </p>
-          <SectionDisclosure title={t.categorySummary} id="category-summary">
-            <p>{t.categorySummaryHelp}</p>
-            {!summary.categories.length && <p>{t.empty}</p>}
-            <CategorySummary summary={summary} currency={home.currency} locale={locale} />
-          </SectionDisclosure>
-          {!expenses.some((e) => !e.deleted_at) && <EmptyState title={t.empty} />}
-          {expenses
-            .filter((e) => !e.deleted_at)
-            .map((e) => (
-              <section className="panel" key={e.id} id={`expense-${e.id}`}>
-                <div className="section-heading options-heading">
-                  <div>
-                    <h2>{e.title}</h2>
-                    <p className="expense-amount-row">
-                      <strong className="tone-money">
-                        {formatMoney(e.amount, e.currency, locale)}
-                      </strong>
-                      {/* PA 4287: settled once a later payment links its parties, or
-                          when nobody but the payer shares it. */}
-                      {settledIds.has(e.id) ||
-                      !splits.some(
-                        (s) => s.expense_id === e.id && s.user_id !== e.payer && s.amount > 0,
-                      ) ? (
-                        <span className="badge completed">
-                          <span className="sr-only">{t.paymentStatus}: </span>
-                          {t.statusSettled}
-                        </span>
-                      ) : (
-                        <span className="badge pending">
-                          <span className="sr-only">{t.paymentStatus}: </span>
-                          {t.statusPending}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <OptionsMenu label={`${e.title}: ${t.options}`}>
-                    <details>
-                      <summary>{t.edit}</summary>
-                      {settledIds.has(e.id) ? (
-                        <p role="alert" className="notice error">
-                          {t.settledExpense}
-                        </p>
-                      ) : (
-                        <ExpenseForm
-                          {...props}
-                          id={e.id}
-                          version={e.version}
-                          initial={bodyFor(e, splits)}
-                          members={[
-                            ...people,
-                            ...splits
-                              .filter(
-                                (s) =>
-                                  s.expense_id === e.id && !people.some((p) => p.id === s.user_id),
-                              )
-                              .map((s) => ({
-                                id: s.user_id,
-                                name: `${s.user_name} · ${t.former}`,
-                              })),
-                            ...(!people.some((p) => p.id === e.payer) &&
-                            !splits.some((s) => s.expense_id === e.id && s.user_id === e.payer)
-                              ? [{ id: e.payer, name: `${e.payer_name} · ${t.former}` }]
-                              : []),
-                          ]}
-                        />
-                      )}
-                    </details>
-                    <details>
-                      <summary>{t.delete}</summary>
-                      {settledIds.has(e.id) ? (
-                        <p role="alert" className="notice error">
-                          {t.settledExpense}
-                        </p>
-                      ) : (
-                        <ActionForm
-                          action={financeAction.bind(null, homeId, 'delete')}
-                          label={t.delete}
-                          pendingLabel={t.saving}
-                          danger
-                        >
-                          <input type="hidden" name="id" value={e.id} />
-                          <input type="hidden" name="version" value={e.version} />
-                          <label className="checkbox">
-                            <input type="checkbox" name="confirm" required />
-                            {t.confirmDelete}
-                          </label>
-                        </ActionForm>
-                      )}
-                    </details>
-                  </OptionsMenu>
-                </div>
+          <div className="expense-tools">
+            <CategoryFilter key={category ?? 'all'} action={base}>
+              <input type="hidden" name="tab" value="expenses" />
+              <label>
+                <span className="sr-only">{t.categoryFilter}</span>
+                <select
+                  name="category"
+                  defaultValue={category ?? ''}
+                  aria-describedby="category-filter-help"
+                >
+                  <option value="">{t.allCategories}</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {categoryNames[locale][c]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span id="category-filter-help" className="sr-only">
+                {t.categoryFilterHelp}
+              </span>
+              <noscript>
+                <button className="button secondary" type="submit">
+                  {t.applyFilter}
+                </button>
+              </noscript>
+              {category && (
+                <Link className="text-link" href={base}>
+                  {t.clearFilter}
+                </Link>
+              )}
+            </CategoryFilter>
+            <SectionDisclosure
+              title={`${t.total}: ${formatMoney(summary.total, home.currency, locale)}`}
+              id="category-summary"
+              kind="chart"
+            >
+              <h2>{t.categorySummary}</h2>
+              <p>{t.categorySummaryHelp}</p>
+              <p>
+                {t.listedTotal}:{' '}
+                <strong>{formatMoney(summary.total, home.currency, locale)}</strong>
+              </p>
+              {pageTotal !== summary.total && (
                 <p>
-                  {date(e.expense_date)} · {t.paidBy}: {e.payer_name} ·{' '}
-                  <CategoryLabel category={e.category} locale={locale} />
+                  {t.pageTotal}: <strong>{formatMoney(pageTotal, home.currency, locale)}</strong>
                 </p>
-                <details>
-                  <summary>{t.details}</summary>
-                  <ul>
-                    {splits
-                      .filter((s) => s.expense_id === e.id)
-                      .map((s) => (
-                        <li key={s.user_id}>
-                          {s.user_name}: {formatMoney(s.amount, e.currency, locale)}
-                        </li>
-                      ))}
-                  </ul>
-                  {receipts
-                    .filter((r) => r.expense_id === e.id)
-                    .map((r) => (
-                      <p key={r.id}>
-                        <Link
-                          href={`${base}/receipt/${r.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {t.download}
-                        </Link>
-                      </p>
-                    ))}
-                </details>
-              </section>
-            ))}
+              )}
+              {!summary.categories.length && <p>{t.empty}</p>}
+              <CategorySummary summary={summary} currency={home.currency} locale={locale} />
+            </SectionDisclosure>
+          </div>
+          {!expenses.some((e) => !e.deleted_at) && <EmptyState title={t.empty} />}
+          {expenses.some((e) => !e.deleted_at) && (
+            <div className="panel row-list">
+              {expenses
+                .filter((e) => !e.deleted_at)
+                .map((e) => (
+                  <section key={e.id} id={`expense-${e.id}`}>
+                    <details className="expense-row">
+                      <summary>
+                        <CategoryIcon category={e.category} locale={locale} />
+                        <div className="row-main">
+                          <h2>{e.title}</h2>
+                          <p>
+                            {t.paidBy}: {e.payer_name} · {shortDate(e.expense_date)}
+                          </p>
+                        </div>
+                        <div className="row-side">
+                          <strong className="tone-money">
+                            {formatMoney(e.amount, e.currency, locale)}
+                          </strong>
+                          {/* PA 4287: settled once a later payment links its parties, or
+                          when nobody but the payer shares it. */}
+                          {settledIds.has(e.id) ||
+                          !splits.some(
+                            (s) => s.expense_id === e.id && s.user_id !== e.payer && s.amount > 0,
+                          ) ? (
+                            <span className="badge completed">
+                              <span className="sr-only">{t.paymentStatus}: </span>
+                              {t.statusSettled}
+                            </span>
+                          ) : (
+                            <span className="badge pending">
+                              <span className="sr-only">{t.paymentStatus}: </span>
+                              {t.statusPending}
+                            </span>
+                          )}
+                        </div>
+                      </summary>
+                      <div className="row-body">
+                        <div className="section-heading options-heading">
+                          <h3>{t.details}</h3>
+                          <OptionsMenu label={`${e.title}: ${t.options}`}>
+                            <details>
+                              <summary>{t.edit}</summary>
+                              {settledIds.has(e.id) ? (
+                                <p role="alert" className="notice error">
+                                  {t.settledExpense}
+                                </p>
+                              ) : (
+                                <ExpenseForm
+                                  {...props}
+                                  id={e.id}
+                                  version={e.version}
+                                  initial={bodyFor(e, splits)}
+                                  members={[
+                                    ...people,
+                                    ...splits
+                                      .filter(
+                                        (s) =>
+                                          s.expense_id === e.id &&
+                                          !people.some((p) => p.id === s.user_id),
+                                      )
+                                      .map((s) => ({
+                                        id: s.user_id,
+                                        name: `${s.user_name} · ${t.former}`,
+                                      })),
+                                    ...(!people.some((p) => p.id === e.payer) &&
+                                    !splits.some(
+                                      (s) => s.expense_id === e.id && s.user_id === e.payer,
+                                    )
+                                      ? [{ id: e.payer, name: `${e.payer_name} · ${t.former}` }]
+                                      : []),
+                                  ]}
+                                />
+                              )}
+                            </details>
+                            <details>
+                              <summary>{t.delete}</summary>
+                              {settledIds.has(e.id) ? (
+                                <p role="alert" className="notice error">
+                                  {t.settledExpense}
+                                </p>
+                              ) : (
+                                <ActionForm
+                                  action={financeAction.bind(null, homeId, 'delete')}
+                                  label={t.delete}
+                                  pendingLabel={t.saving}
+                                  danger
+                                >
+                                  <input type="hidden" name="id" value={e.id} />
+                                  <input type="hidden" name="version" value={e.version} />
+                                  <label className="checkbox">
+                                    <input type="checkbox" name="confirm" required />
+                                    {t.confirmDelete}
+                                  </label>
+                                </ActionForm>
+                              )}
+                            </details>
+                          </OptionsMenu>
+                        </div>
+                        <p>
+                          <CategoryLabel category={e.category} locale={locale} /> ·{' '}
+                          {date(e.expense_date)}
+                        </p>
+                        <ul>
+                          {splits
+                            .filter((s) => s.expense_id === e.id)
+                            .map((s) => (
+                              <li key={s.user_id}>
+                                {s.user_name}: {formatMoney(s.amount, e.currency, locale)}
+                              </li>
+                            ))}
+                        </ul>
+                        {receipts
+                          .filter((r) => r.expense_id === e.id)
+                          .map((r) => (
+                            <p key={r.id}>
+                              <Link
+                                href={`${base}/receipt/${r.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {t.download}
+                              </Link>
+                            </p>
+                          ))}
+                      </div>
+                    </details>
+                  </section>
+                ))}
+            </div>
+          )}
         </>
       )}
       {tab === 'balances' && (
@@ -553,40 +593,56 @@ export async function ExpensesPage({
           </CreatePanel>
           <section className="panel">
             <h2>{t.balances}</h2>
-            {balances.map((b) => (
-              <p key={b.user_id}>
-                {b.name}
-                {b.active ? '' : ` · ${t.former}`}{' '}
-                <strong
-                  className={
-                    BigInt(b.balance) > 0n
-                      ? 'tone-positive'
-                      : BigInt(b.balance) < 0n
-                        ? 'tone-debt'
-                        : 'tone-zero'
-                  }
-                >
-                  {formatMoney(b.balance, home.currency, locale)}
-                </strong>
-              </p>
-            ))}
+            <ul className="money-list">
+              {balances.map((b) => (
+                <li key={b.user_id}>
+                  {avatar(b.user_id, b.name)}
+                  <span>
+                    {b.name}
+                    {b.active ? '' : ` · ${t.former}`}
+                  </span>
+                  <strong
+                    className={
+                      BigInt(b.balance) > 0n
+                        ? 'tone-positive'
+                        : BigInt(b.balance) < 0n
+                          ? 'tone-debt'
+                          : 'tone-zero'
+                    }
+                  >
+                    {formatMoney(b.balance, home.currency, locale)}
+                  </strong>
+                </li>
+              ))}
+            </ul>
           </section>
           <section className="panel">
             <h2>{t.suggestions}</h2>
             <p>{t.suggestionHelp}</p>
-            {suggestions.map((p, i) => (
-              <p key={i}>
-                {balances.find((b) => b.user_id === p.from)?.name} →{' '}
-                {balances.find((b) => b.user_id === p.to)?.name}:{' '}
-                <strong>{formatMoney(p.amount, home.currency, locale)}</strong>{' '}
-                <Link
-                  className="button secondary"
-                  href={`${base}?tab=balances&create=payment&sender=${p.from}&recipient=${p.to}&amount=${p.amount}#record-payment`}
-                >
-                  {t.registerSuggested}
-                </Link>
-              </p>
-            ))}
+            <ul className="money-list">
+              {suggestions.map((p) => {
+                const from = balances.find((b) => b.user_id === p.from)?.name ?? '',
+                  to = balances.find((b) => b.user_id === p.to)?.name ?? '';
+                return (
+                  <li key={`${p.from}-${p.to}`} className="money-transfer">
+                    <span className="avatar-pair">
+                      {avatar(p.from, from)}
+                      {avatar(p.to, to)}
+                    </span>
+                    <span>
+                      {from} → {to}
+                    </span>
+                    <strong>{formatMoney(p.amount, home.currency, locale)}</strong>
+                    <Link
+                      className="button secondary"
+                      href={`${base}?tab=balances&create=payment&sender=${p.from}&recipient=${p.to}&amount=${p.amount}#record-payment`}
+                    >
+                      {t.registerSuggested}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
           <SectionDisclosure
             title={t.payments}

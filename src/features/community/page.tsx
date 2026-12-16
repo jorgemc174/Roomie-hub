@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { SectionDisclosure } from '@/components/section-disclosure';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SavedNotice } from '@/components/ui/saved-notice';
+import { PersonAvatar } from '@/components/person-avatar';
 import Link from 'next/link';
 import { getHome, getMembers, requireUser, signedImages } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
@@ -23,6 +24,8 @@ import {
   type RatingReason,
   type CommunityBalance,
 } from './models';
+
+const visibleRatings = 8;
 
 export async function CommunityPage({
   homeId,
@@ -356,6 +359,114 @@ export async function CommunityPage({
         ))}
     </section>
   );
+  const ratingRow = (r: (typeof ratings.data)[number]) => {
+    const author = labels.data.find((a) => a.rating_id === r.id),
+      used = redemptions.some((d) => d.positive_ids.includes(r.id)),
+      compensated = redemptions.some((d) => d.negative_id === r.id);
+    return (
+      <article className="rating-row" key={r.id} id={`rating-${r.id}`}>
+        <PersonAvatar name={r.target_name} url={rankingAvatars[r.target_user_id]} />
+        <div className="row-main">
+          <h3>{r.target_name}</h3>
+          <p className="rating-reason">
+            {r.source === 'task_overdue'
+              ? `${t.automatic}: ${r.reason_name} · ${t.overdueDay} ${number(r.overdue_day ?? 0)}`
+              : r.reason_name}
+          </p>
+          {r.custom_text && <p className="rating-text">{r.custom_text}</p>}
+          <p>
+            {formatInstant(r.effective_at, home.timezone, locale)} ·{' '}
+            <span className="sr-only">{t.author}: </span>
+            {r.source !== 'manual' ? t.system : (author?.author_name ?? t.anonymousAuthor)}
+            {author?.is_mine ? ' · ' + t.own : ''}
+          </p>
+          {(used || compensated || r.deleted_at) && (
+            <p className="rating-badges">
+              {used && <span className="badge">{t.used}</span>}
+              {compensated && <span className="badge">{t.compensated}</span>}
+              {r.deleted_at && <span className="badge">{t.deleted}</span>}
+            </p>
+          )}
+        </div>
+        <span className={`rating-sign ${r.kind}`}>
+          <span aria-hidden="true">{r.kind === 'positive' ? '+1' : '−1'}</span>
+          <span className="sr-only">{t[r.kind]}</span>
+        </span>
+        {!r.deleted_at && (r.source === 'manual' || r.attachment_path) && (
+          <OptionsMenu label={`${r.target_name}: ${t.options}`}>
+            {r.attachment_path && (
+              <Link href={`${base}/photo/${r.id}`} target="_blank" rel="noopener">
+                {t.viewPhoto}
+              </Link>
+            )}
+            {r.source === 'manual' && (
+              <>
+                <details>
+                  <summary>{t.edit}</summary>
+                  <p>{t.recipientFixed}</p>
+                  <CommunityForm
+                    homeId={homeId}
+                    operation="rating"
+                    id={r.id}
+                    version={r.version}
+                    locale={locale}
+                    label={t.save}
+                  >
+                    <input type="hidden" name="person" value={r.target_user_id} />
+                    <RatingFields
+                      reasons={reasons}
+                      locale={locale}
+                      rating={r}
+                      mine={author?.is_mine}
+                    />
+                  </CommunityForm>
+                </details>
+                <details>
+                  <summary>{t.photo}</summary>
+                  <CommunityForm
+                    homeId={homeId}
+                    operation="photo"
+                    id={r.id}
+                    version={r.version}
+                    locale={locale}
+                    label={t.upload}
+                  >
+                    <label>
+                      {t.photo}
+                      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+                    </label>
+                    <small>{t.photoHelp}</small>
+                    {r.attachment_path && (
+                      <label className="checkbox">
+                        <input type="checkbox" name="remove_photo" />
+                        {t.removePhoto}
+                      </label>
+                    )}
+                  </CommunityForm>
+                </details>
+                <details>
+                  <summary>{t.delete}</summary>
+                  <CommunityForm
+                    homeId={homeId}
+                    operation="delete"
+                    id={r.id}
+                    version={r.version}
+                    locale={locale}
+                    label={t.delete}
+                  >
+                    <label className="checkbox">
+                      <input name="confirm" type="checkbox" required />
+                      {t.confirm}
+                    </label>
+                  </CommunityForm>
+                </details>
+              </>
+            )}
+          </OptionsMenu>
+        )}
+      </article>
+    );
+  };
   return (
     <div className="organization">
       <PageHeader
@@ -617,110 +728,22 @@ export async function CommunityPage({
             <p>{t.conversionHelp}</p>
           </details>
           {!ratings.data.length && <EmptyState title={t.empty} />}
-          {ratings.data.map((r) => {
-            const author = labels.data.find((a) => a.rating_id === r.id),
-              used = redemptions.some((d) => d.positive_ids.includes(r.id)),
-              compensated = redemptions.some((d) => d.negative_id === r.id);
-            return (
-              <article className="panel" key={r.id} id={`rating-${r.id}`}>
-                <h2>
-                  {r.target_name} · {t[r.kind]}
-                </h2>
-                <p>
-                  {r.source === 'task_overdue'
-                    ? `${t.automatic}: ${r.reason_name} · ${t.overdueDay} ${number(r.overdue_day ?? 0)}`
-                    : r.reason_name}
-                </p>
-                <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.custom_text}</p>
-                <p>{formatInstant(r.effective_at, home.timezone, locale)}</p>
-                <p>
-                  {t.author}:{' '}
-                  {r.source !== 'manual' ? t.system : (author?.author_name ?? t.anonymousAuthor)}
-                  {author?.is_mine ? ' · ' + t.own : ''}
-                </p>
-                {used && <p className="badge">{t.used}</p>}
-                {compensated && <p className="badge">{t.compensated}</p>}
-                {r.deleted_at ? (
-                  <p className="badge">{t.deleted}</p>
-                ) : r.source === 'manual' || r.attachment_path ? (
-                  <OptionsMenu label={`${r.target_name}: ${t.options}`}>
-                    {r.attachment_path && (
-                      <Link href={`${base}/photo/${r.id}`} target="_blank" rel="noopener">
-                        {t.viewPhoto}
-                      </Link>
-                    )}
-                    {r.source === 'manual' && (
-                      <>
-                        <details>
-                          <summary>{t.edit}</summary>
-                          <p>{t.recipientFixed}</p>
-                          <CommunityForm
-                            homeId={homeId}
-                            operation="rating"
-                            id={r.id}
-                            version={r.version}
-                            locale={locale}
-                            label={t.save}
-                          >
-                            <input type="hidden" name="person" value={r.target_user_id} />
-                            <RatingFields
-                              reasons={reasons}
-                              locale={locale}
-                              rating={r}
-                              mine={author?.is_mine}
-                            />
-                          </CommunityForm>
-                        </details>
-                        <details>
-                          <summary>{t.photo}</summary>
-                          <CommunityForm
-                            homeId={homeId}
-                            operation="photo"
-                            id={r.id}
-                            version={r.version}
-                            locale={locale}
-                            label={t.upload}
-                          >
-                            <label>
-                              {t.photo}
-                              <input
-                                name="photo"
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                              />
-                            </label>
-                            <small>{t.photoHelp}</small>
-                            {r.attachment_path && (
-                              <label className="checkbox">
-                                <input type="checkbox" name="remove_photo" />
-                                {t.removePhoto}
-                              </label>
-                            )}
-                          </CommunityForm>
-                        </details>
-                        <details>
-                          <summary>{t.delete}</summary>
-                          <CommunityForm
-                            homeId={homeId}
-                            operation="delete"
-                            id={r.id}
-                            version={r.version}
-                            locale={locale}
-                            label={t.delete}
-                          >
-                            <label className="checkbox">
-                              <input name="confirm" type="checkbox" required />
-                              {t.confirm}
-                            </label>
-                          </CommunityForm>
-                        </details>
-                      </>
-                    )}
-                  </OptionsMenu>
-                ) : null}
-              </article>
-            );
-          })}
+          {ratings.data.length > 0 && (
+            <section className="stack rating-list">
+              <h2>{t.latestRatings}</h2>
+              <div className="panel row-list">
+                {ratings.data.slice(0, page ? undefined : visibleRatings).map(ratingRow)}
+                {!page && ratings.data.length > visibleRatings && (
+                  <details className="row-more">
+                    <summary>
+                      {t.showMore.replace('{n}', number(ratings.data.length - visibleRatings))}
+                    </summary>
+                    {ratings.data.slice(visibleRatings).map(ratingRow)}
+                  </details>
+                )}
+              </div>
+            </section>
+          )}
           <nav className="filter-links" aria-label={t.history}>
             {page > 0 && (
               <Link

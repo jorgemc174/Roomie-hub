@@ -138,6 +138,15 @@ export async function OrganizationPage({
   const savedChore =
     typeof search.saved === 'string' ? definitions.find((c) => c.id === search.saved) : undefined;
   const savedKind = search.savedKind === 'updated' ? 'updated' : 'created';
+  // Pending shopping first: open lists before bought ones, unbought products before bought ones.
+  const openLists = (lists.data ?? []).filter((l) => !l.completed_at);
+  const doneLists = (lists.data ?? [])
+    .filter((l) => l.completed_at)
+    .sort((a, b) => Date.parse(b.completed_at!) - Date.parse(a.completed_at!));
+  const productsOf = (listId: string) =>
+    (items.data ?? [])
+      .filter((i) => i.shopping_list_id === listId)
+      .sort((a, b) => Number(a.purchased) - Number(b.purchased));
   return page(
     <>
       {tab === 'tasks' && (
@@ -386,8 +395,8 @@ export async function OrganizationPage({
           </CreatePanel>
           <ShoppingAnchor createdId={typeof search.created === 'string' ? search.created : ''} />
           {!lists.data?.length && <EmptyState title={t.emptyShopping} />}
-          {(lists.data ?? []).map((list) => {
-            const products = (items.data ?? []).filter((i) => i.shopping_list_id === list.id);
+          {openLists.map((list) => {
+            const products = productsOf(list.id);
             return (
               <section
                 className="panel shopping-list"
@@ -402,28 +411,11 @@ export async function OrganizationPage({
                       {products.filter((i) => i.purchased).length}/{products.length}
                     </span>
                     <OptionsMenu label={`${t.options}: ${list.name}`}>
-                      {!list.completed_at && (
-                        <ShoppingListNameForm action={action('rename_list')} t={t} list={list} />
-                      )}
+                      <ShoppingListNameForm action={action('rename_list')} t={t} list={list} />
                       <DeleteShoppingList listId={list.id} action={action('delete_list')} t={t} />
                     </OptionsMenu>
                   </div>
                 </div>
-                {list.completed_at && (
-                  <p className="notice success">
-                    {t.purchased} · {stamp(list.completed_at)}
-                    <br />
-                    {t.listLocked}
-                  </p>
-                )}
-                {list.completed_at && (
-                  <Link
-                    className="button secondary"
-                    href={`/homes/${homeId}/expenses?shopping=${list.id}`}
-                  >
-                    {expenseMessages(locale).shopping}
-                  </Link>
-                )}
                 <ul className="products">
                   {products.map((item) => (
                     <li key={item.id} className={item.purchased ? 'purchased' : ''}>
@@ -435,53 +427,42 @@ export async function OrganizationPage({
                           </small>
                         )}
                       </div>
-                      {!list.completed_at && (
-                        <ActionForm
-                          action={action('toggle_item')}
-                          label={item.purchased ? t.unpurchase : t.buy}
-                          pendingLabel={t.saving}
-                        >
-                          {hidden('list_id', list.id)}
-                          {hidden('item_id', item.id)}
-                          {hidden('checked', String(!item.purchased))}
-                        </ActionForm>
-                      )}
-                      {!list.completed_at && (
-                        <OptionsMenu label={`${t.options}: ${item.name}`}>
-                          <details>
-                            <summary>{t.delete}</summary>
-                            <ActionForm
-                              action={action('delete_item')}
-                              label={t.confirmDelete}
-                              pendingLabel={t.saving}
-                              danger
-                            >
-                              {hidden('list_id', list.id)}
-                              {hidden('item_id', item.id)}
-                            </ActionForm>
-                          </details>
-                        </OptionsMenu>
-                      )}
+                      <ActionForm
+                        action={action('toggle_item')}
+                        className="form product-check"
+                        label={item.purchased ? t.unpurchase : t.buy}
+                        pendingLabel={t.saving}
+                      >
+                        {hidden('list_id', list.id)}
+                        {hidden('item_id', item.id)}
+                        {hidden('checked', String(!item.purchased))}
+                      </ActionForm>
+                      <OptionsMenu label={`${t.options}: ${item.name}`}>
+                        <details>
+                          <summary>{t.delete}</summary>
+                          <ActionForm
+                            action={action('delete_item')}
+                            label={t.confirmDelete}
+                            pendingLabel={t.saving}
+                            danger
+                          >
+                            {hidden('list_id', list.id)}
+                            {hidden('item_id', item.id)}
+                          </ActionForm>
+                        </details>
+                      </OptionsMenu>
                     </li>
                   ))}
                 </ul>
-                {!list.completed_at && (
+                <div className="product-add">
                   <ShoppingListNameForm action={action('add_item')} t={t} itemListId={list.id} />
-                )}
-                {list.completed_at && (
-                  <ActionForm
-                    action={action('reopen_list')}
-                    label={t.reopenList}
-                    pendingLabel={t.saving}
-                  >
-                    {hidden('list_id', list.id)}
-                  </ActionForm>
-                )}
-                {!list.completed_at && products.some((i) => !i.purchased) && (
+                </div>
+                {products.some((i) => !i.purchased) && (
                   <ActionForm
                     action={action('complete_list')}
                     label={t.completeList}
                     pendingLabel={t.saving}
+                    secondary
                   >
                     {hidden('list_id', list.id)}
                   </ActionForm>
@@ -489,6 +470,76 @@ export async function OrganizationPage({
               </section>
             );
           })}
+          {doneLists.length > 0 && (
+            <section className="stack shopping-done">
+              <h2>{t.purchasedLists}</h2>
+              <div className="panel row-list">
+                {doneLists.map((list) => {
+                  const products = productsOf(list.id);
+                  return (
+                    <details key={list.id} id={`shopping-${list.id}`} tabIndex={-1}>
+                      <summary>
+                        <div className="row-main">
+                          <h3>{list.name}</h3>
+                          <p>
+                            {date(homeDate(home.timezone ?? 'UTC', list.completed_at!))} ·{' '}
+                            {(products.length === 1 ? t.productCountOne : t.productCount).replace(
+                              '{n}',
+                              String(products.length),
+                            )}
+                          </p>
+                        </div>
+                      </summary>
+                      <div className="row-body shopping-list">
+                        <div className="options-heading">
+                          <p className="muted">
+                            {t.purchased} · {stamp(list.completed_at!)}
+                            <br />
+                            {t.listLocked}
+                          </p>
+                          <OptionsMenu label={`${t.options}: ${list.name}`}>
+                            <DeleteShoppingList
+                              listId={list.id}
+                              action={action('delete_list')}
+                              t={t}
+                            />
+                          </OptionsMenu>
+                        </div>
+                        <ul className="products">
+                          {products.map((item) => (
+                            <li key={item.id} className={item.purchased ? 'purchased' : ''}>
+                              <div>
+                                <span>{item.name}</span>
+                                {item.completed_at && (
+                                  <small>
+                                    {item.completed_by_name} · {stamp(item.completed_at)}
+                                  </small>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                        <Link
+                          className="button secondary"
+                          href={`/homes/${homeId}/expenses?shopping=${list.id}`}
+                        >
+                          {expenseMessages(locale).shopping}
+                        </Link>
+                        <ActionForm
+                          action={action('reopen_list')}
+                          label={t.reopenList}
+                          pendingLabel={t.saving}
+                          secondary
+                        >
+                          {hidden('list_id', list.id)}
+                        </ActionForm>
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </>
       )}
     </>,

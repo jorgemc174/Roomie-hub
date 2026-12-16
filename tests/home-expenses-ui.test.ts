@@ -1,7 +1,11 @@
 import { ConfirmDelete } from '../src/components/ui/confirm-delete';
 import { HomeSections } from '../src/components/navigation';
 import { CategoryFilter } from '../src/features/expenses/category-filter';
-import { CategoryLabel, CategorySummary } from '../src/features/expenses/category-summary';
+import {
+  CategoryIcon,
+  CategoryLabel,
+  CategorySummary,
+} from '../src/features/expenses/category-summary';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -20,6 +24,7 @@ import { CreatePanel } from '../src/components/ui/create-panel';
 import { EmptyState } from '../src/components/ui/empty-state';
 import { OptionsMenu } from '../src/components/ui/options-menu';
 import { SectionDisclosure } from '../src/components/section-disclosure';
+import { PersonAvatar } from '../src/components/person-avatar';
 import * as expensesNav from '../src/features/expenses/nav';
 import { PendingOccurrence } from '../src/features/expenses/pending-occurrence';
 import {
@@ -600,10 +605,15 @@ async function expensesPage(
     '@/components/ui/page-header': { PageHeader },
     './pending-occurrence': { PendingOccurrence },
     '@/components/section-disclosure': { SectionDisclosure },
+    '@/components/person-avatar': { PersonAvatar },
     'next/link': { default: Link },
     '@/lib/data': {
       getHome: async () => ({ currency: 'EUR', timezone: 'Europe/Madrid' }),
-      getMembers: async () => [{ user_id: 'me', profiles: { name: 'Pat' } }],
+      getMembers: async () => [
+        { user_id: 'me', profiles: { name: 'Pat', avatar_path: 'me/photo.webp' } },
+      ],
+      signedImages: async (_bucket: string, paths: (string | null | undefined)[]) =>
+        new Map(paths.filter(Boolean).map((path) => [path, `signed:${path}`])),
       requireUser: async () => ({ db, user: { id: 'me' } }),
     },
     '@/lib/i18n/server': { i18n: async () => ({ locale, t: locale === 'es' ? es : en }) },
@@ -617,7 +627,7 @@ async function expensesPage(
     '@/lib/timezones': { homeDate },
     './messages': messages,
     './category-filter': { CategoryFilter },
-    './category-summary': { CategoryLabel, CategorySummary },
+    './category-summary': { CategoryIcon, CategoryLabel, CategorySummary },
     './money': money,
     './activity': { readExpenseActivity, readCategoryTotals },
     './expense-form': {
@@ -660,14 +670,22 @@ test('expenses keep compact balances, row details/actions, header processing, pa
       assert.ok(row.includes('data-request-id="expense"'));
       assert.ok(row.includes('name="version" value="2"'));
       assert.match(row.match(/<input[^>]+name="confirm"[^>]*>/)?.[0] ?? '', /required=""/);
-      const detail = row.slice(row.indexOf(`<summary>${t.details}</summary>`));
+      // Compact row: category, payer and amount are visible; split and receipts unfold.
+      const folded = row.slice(0, row.indexOf('</summary>'));
+      assert.ok(folded.includes(messages.categoryNames[locale].groceries));
+      assert.ok(folded.includes(`${t.paidBy}: Pat`));
+      assert.ok(folded.includes(money.formatMoney(2500, 'EUR', locale)));
+      const detail = row.slice(row.indexOf(`<h3>${t.details}</h3>`));
       assert.ok(detail.includes(money.formatMoney(1250, 'EUR', locale)));
       assert.ok(detail.includes('href="/homes/test/expenses/receipt/receipt"'));
-      assert.ok(row.indexOf(t.edit) < row.indexOf(t.details));
+      assert.ok(row.indexOf(t.details) < row.indexOf(t.edit));
     }
     const balances = await expensesPage(locale, { tab: 'balances' });
     assert.ok(balances.indexOf('id="record-payment"') < balances.indexOf(`<h2>${t.balances}</h2>`));
     assert.ok(balances.includes('id="payment-history"><summary>'));
+    // Members show their photo, or initials without one.
+    assert.ok(balances.includes('src="signed:me/photo.webp"'));
+    assert.match(balances, /person-avatar" aria-hidden="true">S</);
     const history = await expensesPage(locale, { tab: 'balances', page: '1', payments: 'history' });
     assert.ok(history.includes('id="payment-history" open=""'));
     assert.ok(history.includes('?tab=balances&amp;page=0&amp;payments=history#payment-history'));

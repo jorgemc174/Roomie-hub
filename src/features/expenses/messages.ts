@@ -7,6 +7,7 @@ const es = {
   clearFilter: 'Quitar filtro',
   pageTotal: 'Total de esta página',
   listedTotal: 'Total de todos los gastos del filtro',
+  total: 'Total',
   categorySummary: 'Resumen por categoría',
   categorySummaryHelp:
     'Todos los gastos del listado, con el filtro aplicado. Ordenados por importe; porcentajes redondeados a dos decimales.',
@@ -144,6 +145,7 @@ const en: Record<keyof typeof es, string> = {
   clearFilter: 'Clear filter',
   pageTotal: 'Total on this page',
   listedTotal: 'Total of all filtered expenses',
+  total: 'Total',
   categorySummary: 'Summary by category',
   categorySummaryHelp:
     'All expenses in this list, with the filter applied. Sorted by amount; percentages rounded to two decimal places.',

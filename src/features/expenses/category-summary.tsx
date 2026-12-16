@@ -1,6 +1,50 @@
+import type { CSSProperties } from 'react';
+import {
+  Brush,
+  Bus,
+  Droplets,
+  House,
+  KeyRound,
+  Receipt,
+  Repeat,
+  ShoppingCart,
+  Ticket,
+  UtensilsCrossed,
+  Wifi,
+  Zap,
+} from 'lucide-react';
 import type { Locale } from '@/lib/i18n/dictionaries';
 import { categoryColors, formatMoney, type Category, type summarizeCategories } from './money';
 import { categoryNames, expenseMessages } from './messages';
+
+const categoryIcons = {
+  groceries: ShoppingCart,
+  rent: KeyRound,
+  electricity: Zap,
+  water: Droplets,
+  internet: Wifi,
+  cleaning: Brush,
+  transport: Bus,
+  leisure: Ticket,
+  food: UtensilsCrossed,
+  home: House,
+  subscriptions: Repeat,
+  other: Receipt,
+} satisfies Record<Category, typeof Receipt>;
+
+export function CategoryIcon({ category, locale }: { category: Category; locale: Locale }) {
+  const Icon = categoryIcons[category] ?? Receipt;
+  return (
+    <span
+      className="category-icon"
+      style={{ '--category': categoryColors[category] } as CSSProperties}
+      title={categoryNames[locale][category]}
+    >
+      <Icon size={18} aria-hidden="true" />
+      <span className="sr-only">{categoryNames[locale][category]}</span>
+    </span>
+  );
+}
 
 export function CategoryLabel({ category, locale }: { category: Category; locale: Locale }) {
   return (

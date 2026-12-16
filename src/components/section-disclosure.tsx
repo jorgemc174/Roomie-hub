@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Settings2, SlidersHorizontal, History, ChevronDown } from 'lucide-react';
+import { Settings2, SlidersHorizontal, History, ChartPie, ChevronDown } from 'lucide-react';
 
 // Inline disclosure, not an ARIA menu: children can contain normal forms and links.
 // Native details keeps drafts mounted and supports keyboard activation without JS.
@@ -12,11 +12,16 @@ export function SectionDisclosure({
 }: {
   title: string;
   children: ReactNode;
-  kind?: 'settings' | 'filters' | 'history';
+  kind?: 'settings' | 'filters' | 'history' | 'chart';
   defaultOpen?: boolean;
   id?: string;
 }) {
-  const Icon = kind === 'filters' ? SlidersHorizontal : kind === 'history' ? History : Settings2;
+  const Icon = {
+    settings: Settings2,
+    filters: SlidersHorizontal,
+    history: History,
+    chart: ChartPie,
+  }[kind];
   return (
     <details className="section-disclosure" id={id} open={defaultOpen}>
       <summary>

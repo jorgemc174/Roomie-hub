@@ -30,11 +30,14 @@ export async function preferenceAction(_state: ActionState, form: FormData): Pro
     return { error: t.error };
   }
 }
-export async function readNotices(item?: string) {
+// No argument marks everything; a list marks one page group (50 notices at most).
+export async function readNotices(items?: string | string[]) {
   const { db } = await requireUser();
-  if (item && !validUuid(item)) return false;
-  const { error } = await db.rpc('mark_notifications_read', { item: item ?? null });
-  return !error;
+  const ids = items === undefined ? [null] : Array.isArray(items) ? items : [items];
+  if (!ids.length || ids.length > 50 || ids.some((id) => id !== null && !validUuid(id)))
+    return false;
+  const results = await Promise.all(ids.map((item) => db.rpc('mark_notifications_read', { item })));
+  return results.every((r) => !r.error);
 }
 export async function registerPush(value: {
   endpoint: string;
