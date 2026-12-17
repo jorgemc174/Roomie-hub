@@ -154,28 +154,113 @@ textarea {
   max-width: 68ch;
   font-size: 0.875rem;
 }
-.home-heading {
+.home-banner {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+  align-items: flex-end;
+  min-height: 220px;
+  margin-bottom: var(--space-6);
+  padding: var(--space-6) var(--space-8) 26px;
+  border-radius: 24px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background: #0d3b2c;
+  box-shadow: 0 10px 30px rgb(22 24 29 / 0.12);
 }
-.home-heading .mini-cover {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+.home-banner-image {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, transparent 30%, rgb(11 13 18 / 0.8) 100%),
+    linear-gradient(90deg, rgb(11 13 18 / 0.6) 0%, transparent 60%);
+}
+.home-banner-empty {
+  background: linear-gradient(135deg, #0f7652 0%, #30d098 100%);
+}
+.home-banner-empty::after {
+  background: linear-gradient(90deg, rgb(11 13 18 / 0.25) 0%, transparent 70%);
+}
+.home-banner-icon {
+  position: absolute;
+  right: 40px;
+  bottom: 24px;
+  z-index: -1;
+  color: rgb(255 255 255 / 0.35);
+}
+.home-banner-text {
+  min-width: 0;
+  max-width: 640px;
+}
+.home-banner h1 {
+  margin: 0;
+  color: #fff;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.4);
+}
+.home-banner-text p {
+  margin: 6px 0 0;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.home-banner .home-invitation {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.home-banner .home-invitation:hover {
+  background: rgb(255 255 255 / 0.28);
+}
+.home-banner .home-invitation:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 @media (max-width: 640px) {
-  .home-heading .mini-cover {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
+  .home-banner {
+    min-height: 170px;
+    padding: 64px 18px 16px;
+    border-radius: 18px;
   }
-}
-.home-heading h1,
-.home-heading p {
-  overflow-wrap: anywhere;
+  .home-banner-text p {
+    font-size: 0.92rem;
+  }
+  .home-banner .home-invitation {
+    top: 12px;
+    right: 12px;
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 0.8rem;
+  }
+  .home-banner-icon {
+    top: 14px;
+    right: auto;
+    bottom: auto;
+    left: 18px;
+    width: 40px;
+    height: 40px;
+  }
 }
 .home-sections ul {
   display: flex;

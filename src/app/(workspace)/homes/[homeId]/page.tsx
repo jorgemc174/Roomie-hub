@@ -33,27 +33,23 @@ export default async function HomePage({ params }: { params: Promise<{ homeId: s
   const image = await signedImage('home-images', home.image_path);
   return (
     <>
-      <header className="page-head">
-        <div className="home-heading">
-          {image ? (
-            <img className="mini-cover" src={image} alt="" width={56} height={56} />
-          ) : (
-            <div className="mini-cover" aria-hidden="true">
-              <House size={24} />
-            </div>
-          )}
-          <div>
-            <h1>{home.name}</h1>
-            <p>
-              {t.greeting}, {profile.name}
-            </p>
-            {members.length === 1 && <p>{t.workspaceBody}</p>}
-          </div>
-        </div>
+      <header className={image ? 'home-banner' : 'home-banner home-banner-empty'}>
+        {image ? (
+          <img className="home-banner-image" src={image} alt="" />
+        ) : (
+          <House className="home-banner-icon" size={96} aria-hidden="true" />
+        )}
         <Link className="text-link home-invitation" href={`/homes/${homeId}/settings#invitation`}>
           <UserPlus size={18} aria-hidden="true" />
           {t.invitePeople}
         </Link>
+        <div className="home-banner-text">
+          <h1>{home.name}</h1>
+          <p>
+            {t.greeting}, {profile.name}
+          </p>
+          {members.length === 1 && <p>{t.workspaceBody}</p>}
+        </div>
       </header>
       <HomeSections homeId={homeId} t={t} />
       <div className="dashboard-summaries">
