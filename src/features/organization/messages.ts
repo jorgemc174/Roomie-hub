@@ -1,7 +1,7 @@
 import type { Locale } from '@/lib/i18n/dictionaries';
 const es = {
   cancelled: 'Canceladas',
-  localDates: 'Periodos y ausencias siguen la fecha local del piso. Zona horaria:',
+  localDates: 'Periodos y ausencias siguen la fecha local del piso.',
   title: 'Organización',
   detailsHistory: 'Detalles e historial',
   tasks: 'Tareas',
@@ -146,7 +146,7 @@ const es = {
 };
 const en: Record<keyof typeof es, string> = {
   cancelled: 'Cancelled',
-  localDates: 'Periods and absences follow the home’s local date. Time zone:',
+  localDates: 'Periods and absences follow the home’s local date.',
   title: 'Organization',
   detailsHistory: 'Details and history',
   tasks: 'Tasks',

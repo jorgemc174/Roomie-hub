@@ -1,3 +1,4 @@
+import { HomeImageField } from '@/components/photo-field';
 import { PageHeader } from '@/components/ui/page-header';
 import Link from 'next/link';
 import { i18n } from '@/lib/i18n/server';
@@ -40,11 +41,7 @@ export default async function NewHome({
             {t.homeName}
             <input name="name" required minLength={2} maxLength={80} autoComplete="off" />
           </label>
-          <label>
-            {t.homeImage}
-            <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
-            <small>{t.imageHint}</small>
-          </label>
+          <HomeImageField label={t.homeImage} hint={t.imageHint} />
           <label>
             {t.currency}
             <CurrencySelect locale={locale} />

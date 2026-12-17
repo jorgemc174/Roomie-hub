@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { createElement, type ReactNode } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PersonAvatar } from '../src/components/person-avatar';
 import { calendarMessages } from '../src/features/calendar/messages';
 import * as logic from '../src/features/calendar/logic';
 import type { Locale } from '../src/lib/i18n/dictionaries';
@@ -26,6 +27,7 @@ async function renderActivity(
   }));
   const wrapper = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   const dependencies: Record<string, unknown> = {
+    '@/components/person-avatar': { PersonAvatar },
     './form': { CalendarForm: wrapper },
     './activity-response-form': { ActivityResponseForm: () => null },
     './fields': { ActivityFields: () => null, ReservationFields: () => null },

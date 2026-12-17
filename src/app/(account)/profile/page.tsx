@@ -9,6 +9,7 @@ import { RoomForm } from '@/features/profile/room-form';
 import { getProfile, signedImage, requireUser } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { avatarInitials } from '@/lib/profile-validation';
+import { ProfileEdit } from './profile-edit';
 import { ProfileForm } from './profile-form';
 import { AccountLink } from '@/components/account-navigation';
 
@@ -54,6 +55,15 @@ export default async function Profile({
             <p className="muted">{user.email}</p>
           </div>
         </div>
+        <ProfileEdit label={p.editProfile}>
+          <ProfileForm
+            name={profile.name}
+            email={user.email ?? ''}
+            image={image}
+            hasImage={!!profile.avatar_path}
+            {...prefs}
+          />
+        </ProfileEdit>
         <h3 className="profile-card-section">{homes.length > 1 ? p.yourHomes : p.yourHome}</h3>
         {homes.length === 0 ? (
           <p className="muted">{p.noHomes}</p>
@@ -155,18 +165,6 @@ export default async function Profile({
           </li>
         </ul>
       </nav>
-      <section className="panel" aria-labelledby="profile-edit-title">
-        <h2 id="profile-edit-title" className="profile-panel-title">
-          {p.editProfile}
-        </h2>
-        <ProfileForm
-          name={profile.name}
-          email={user.email ?? ''}
-          image={image}
-          hasImage={!!profile.avatar_path}
-          {...prefs}
-        />
-      </section>
       <section id="privacy" className="panel profile-privacy" aria-labelledby="privacy-title">
         <h2 id="privacy-title" className="profile-panel-title">
           <ShieldCheck size={20} aria-hidden="true" />

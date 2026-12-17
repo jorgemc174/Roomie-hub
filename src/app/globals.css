@@ -1238,20 +1238,6 @@ fieldset {
   font-weight: 700;
   box-shadow: 0 4px 12px rgb(124 58 237 / 32%);
 }
-.calendar-count {
-  font-size: 0.65rem;
-  line-height: 1.2;
-  font-weight: 700;
-  background: var(--mint);
-  color: var(--mint-ink);
-  border-radius: 9999px;
-  padding: 1px 6px;
-  margin-top: 2px;
-}
-.calendar-day.selected .calendar-count {
-  background: rgb(15 10 34 / 40%);
-  color: var(--on-violet);
-}
 .calendar-agenda {
   list-style: none;
   padding: 0;
@@ -1303,8 +1289,8 @@ fieldset {
 }
 .event-kind.kind-activities,
 .badge.kind-activities {
-  color: var(--blue-ink);
-  background: var(--blue);
+  color: var(--lavender-ink);
+  background: var(--lavender);
 }
 .event-kind.kind-expenses,
 .badge.kind-expenses {

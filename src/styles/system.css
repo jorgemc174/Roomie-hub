@@ -549,9 +549,6 @@ textarea {
 .calendar-month-heading .button {
   min-width: 44px;
 }
-.calendar-count {
-  font-size: 0.75rem;
-}
 /* Tablet keeps the same destinations, while giving the task its full width. */
 @media (min-width: 701px) and (max-width: 1050px) {
   .app-shell {
@@ -1415,8 +1412,7 @@ span.ui-spinner {
 .balance-panel,
 .expense-balance,
 .summary-counts strong,
-.community-stats dd,
-.calendar-count {
+.community-stats dd {
   font-variant-numeric: tabular-nums;
 }
 .summary-task-counts {
@@ -4114,5 +4110,323 @@ html[data-sheet-locks] body {
   }
   .product-add .form > :not(fieldset, .button) {
     grid-row: auto;
+  }
+}
+
+/* One compact bar per section, like the chat: title, tabs and menu. */
+.ui-page-header h1 {
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+.ui-page-header p {
+  margin-top: var(--space-1);
+  font-size: 0.9rem;
+}
+.page-head.page-bar {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+}
+.page-bar > .section-navigation {
+  flex: 0 1 auto;
+  margin-inline: auto;
+}
+.page-bar > .actions {
+  flex: 0 0 auto;
+  width: auto;
+}
+.page-bar .section-tabs {
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  background: var(--surface);
+  scrollbar-width: none;
+}
+.page-bar .section-tabs::-webkit-scrollbar {
+  display: none;
+}
+.page-bar .section-tabs a {
+  flex: 1 0 auto;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 18px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+}
+.page-bar .section-tabs a[aria-current] {
+  border-color: var(--line);
+  background: var(--raised);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 700px) {
+  .page-bar {
+    flex-wrap: wrap;
+  }
+  .page-bar > .section-navigation {
+    flex: 1 1 0;
+    margin: 0;
+  }
+  .page-bar .section-tabs a {
+    padding-inline: 8px;
+    font-size: 0.8125rem;
+  }
+  /* Four sections fit a 390 px phone; narrower ones scroll to the current tab. */
+  .page-bar .section-tabs:has(a:nth-child(4)) {
+    gap: 0;
+  }
+  .page-bar .section-tabs a:first-child:nth-last-child(4),
+  .page-bar .section-tabs a:first-child:nth-last-child(4) ~ a {
+    padding-inline: 5px;
+    font-size: 0.78rem;
+  }
+  /* The navigation below already names the section; a page outside its tabs keeps its title. */
+  .page-bar:has(.section-tabs [aria-current]) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .page-bar:has(.section-tabs [aria-current]) > div:first-child {
+    position: absolute;
+  }
+  .page-head.page-bar:not(:has(.section-tabs [aria-current])) {
+    flex-wrap: wrap;
+  }
+  .page-bar:not(:has(.section-tabs [aria-current])) > div:first-child {
+    flex: 1 0 100%;
+  }
+}
+
+/* Calendar: one dot per kind of event, explained under the month. */
+.calendar-event.kind-activities {
+  border-inline-start-color: var(--lavender-ink);
+}
+.calendar-dots {
+  display: flex;
+  gap: 3px;
+  height: 7px;
+  margin-top: 5px;
+}
+.calendar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.calendar-dot.kind-tasks {
+  color: var(--cta);
+}
+.calendar-dot.kind-reservations {
+  color: var(--blue-bar);
+}
+.calendar-dot.kind-activities {
+  color: var(--lavender-ink);
+}
+.calendar-dot.kind-expenses {
+  color: var(--amber-bar);
+}
+.calendar-day.selected .calendar-dots {
+  align-items: center;
+  height: 11px;
+  margin-top: 3px;
+  padding-inline: 4px;
+  border-radius: 9999px;
+  background: var(--surface);
+}
+.calendar-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 12px 0 4px;
+  font-size: 0.8125rem;
+}
+.panel > .calendar-key {
+  margin-bottom: 4px;
+}
+.calendar-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Activity and reservation cards: faces instead of lists, actions in one line. */
+.event-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px var(--space-4);
+  padding: var(--space-4);
+}
+.event-card > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.event-description {
+  white-space: pre-wrap;
+}
+.event-responsible {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.event-card .person-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  max-width: none;
+  height: 28px;
+  font-size: 0.7rem;
+}
+.organization .event-people summary {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-inline-end: 18px;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.event-people summary::-webkit-details-marker {
+  display: none;
+}
+.event-people summary::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 4px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.event-people details[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.event-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.event-answer.not_going .person-avatar {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.event-people-names {
+  display: grid;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+}
+.response-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.response-options > .button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+}
+.event-card > details {
+  flex: 0 1 auto;
+}
+.event-card > details[open] {
+  flex: 1 1 100%;
+}
+
+/* Photos are picked by touching them. */
+.photo-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.form .photo-pick {
+  position: relative;
+  display: block;
+  width: fit-content;
+  cursor: pointer;
+}
+.photo-field.wide .photo-pick {
+  width: min(100%, 320px);
+}
+.photo-field.wide img,
+.photo-empty {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.photo-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  border: 2px dashed var(--line);
+  color: var(--muted);
+}
+.photo-field .profile-photo {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  margin: 0;
+}
+.photo-pick-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--cta);
+  color: var(--on-cta);
+}
+.photo-field.wide .photo-pick-badge {
+  right: 8px;
+  bottom: 8px;
+}
+.photo-pick:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+.profile-edit {
+  margin-top: var(--space-4);
+}
+.profile-edit > summary {
+  width: fit-content;
+  list-style: none;
+}
+.profile-edit > summary::-webkit-details-marker {
+  display: none;
+}
+.profile-edit[open] > summary {
+  margin-bottom: var(--space-4);
+}
+
+/* The ranking keeps its last column clear of the rounded edge. */
+.community-ranking :is(th, td):first-child {
+  padding-inline-start: 14px;
+}
+.community-ranking :is(th, td):last-child {
+  padding-inline-end: 16px;
+}
+@media (max-width: 480px) {
+  .community-ranking .ranking-position {
+    width: 2.25rem;
+  }
+  .community-ranking .ranking-pending {
+    width: 4rem;
   }
 }

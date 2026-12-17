@@ -107,7 +107,7 @@ export type ParticipantView = Pick<
   'activity_id' | 'user_id' | 'user_name' | 'response'
 >;
 export type ResourceOption = Pick<Resource, 'id' | 'name' | 'active'>;
-export type Person = { user_id: string; name: string };
+export type Person = { user_id: string; name: string; avatar?: string | null };
 // Everything the calendar needs to create, show and manage its own records in place.
 export type CalendarManage = {
   activities: ActivityView[];

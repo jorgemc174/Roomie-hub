@@ -300,6 +300,7 @@ export async function ExpensesPage({
             />
           </ExpensesOptions>
         }
+        tabs={<ExpensesNav homeId={homeId} locale={locale} tab={tab} />}
       />
       <p className="expense-balance row wrap">
         <span className="sr-only">{t.balance}: </span>
@@ -314,7 +315,6 @@ export async function ExpensesPage({
         </strong>
         <span className="badge">{home.currency}</span>
       </p>
-      <ExpensesNav homeId={homeId} locale={locale} tab={tab} />
       {tab === 'expenses' && (
         <>
           <CreatePanel

@@ -28,6 +28,11 @@ const stubs = {
     import { HomeSwitcher as Real } from ${JSON.stringify(path.resolve('src/components/home-switcher.tsx'))};
     const Switcher = memo(Real);
     export function HomeSwitcher(props) { return <Switcher {...props} />; }`,
+  // Same for the photo picker, which previews the chosen file.
+  '@/components/photo-field': `import { memo } from 'react';
+    import { HomeImageField as Real } from ${JSON.stringify(path.resolve('src/components/photo-field.tsx'))};
+    const Field = memo(Real);
+    export function HomeImageField(props) { return <Field {...props} />; }`,
   '@/components/action-form': `export function ActionForm({children}) { return <div>{children}</div>; }`,
   '@/app/actions': `export function homeAction() {}`,
   '@/features/expenses/actions': `export function financeAction() {}`,

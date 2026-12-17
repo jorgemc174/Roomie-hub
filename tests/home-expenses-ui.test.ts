@@ -663,7 +663,9 @@ test('expenses keep compact balances, row details/actions, header processing, pa
       assert.ok(!html.includes('panel balance-panel'));
       assert.ok(html.includes('class="expense-balance row wrap"'));
       assert.ok(html.includes(label));
-      assert.ok(html.indexOf(t.generate) < html.indexOf('<nav'));
+      // Title, tabs and menu share the header; the balance follows it.
+      const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+      assert.ok(header.includes('<nav') && header.includes(t.generate));
       assert.ok(html.includes('id="new-expense" open=""'));
       const row = html.slice(html.indexOf('id="expense-expense"'));
       assert.ok(row.includes('Groceries'));

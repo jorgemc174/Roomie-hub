@@ -67,12 +67,14 @@ export async function OrganizationPage({
             />
           )
         }
+        tabs={
+          shopping ? (
+            <ExpensesNav homeId={homeId} locale={locale} tab={tab} />
+          ) : (
+            <CommunityNav homeId={homeId} locale={locale} tab={tab} />
+          )
+        }
       />
-      {shopping ? (
-        <ExpensesNav homeId={homeId} locale={locale} tab={tab} />
-      ) : (
-        <CommunityNav homeId={homeId} locale={locale} tab={tab} />
-      )}
       {tab === 'absences' && (
         <Link className="text-link section-settings" href={`${community}?tab=tasks`}>
           {t.backToTasks}
@@ -121,7 +123,7 @@ export async function OrganizationPage({
       dateStyle: 'medium',
       timeStyle: 'short',
       timeZone: home.timezone ?? 'UTC',
-    }).format(new Date(v)) + ` (${home.timezone ?? 'UTC'})`;
+    }).format(new Date(v));
   const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
   const definitions = (chores.data ?? []).filter((c) => !c.deleted_at);
   const unassigned = definitions.filter((c) => c.active && c.awaiting_assignment);
@@ -288,9 +290,7 @@ export async function OrganizationPage({
             </SectionDisclosure>
           )}
           <p>
-            <small>
-              {t.localDates} {home.timezone}
-            </small>
+            <small>{t.localDates}</small>
           </p>
         </>
       )}

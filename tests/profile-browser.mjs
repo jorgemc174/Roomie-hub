@@ -63,7 +63,11 @@ try {
         });
         await expect(form.locator('input[type=email]')).toHaveValue('self@example.test');
         await expect(form.locator('input[type=email]')).toHaveAttribute('readonly', '');
-        await expect(form.getByRole('img')).toHaveText('MS');
+        await expect(form.locator('.photo-pick .avatar')).toHaveText('MS');
+        // Touching the photo opens the picker: the file input is inside its label.
+        await expect(form.locator('.photo-pick input')).toHaveAccessibleName(
+          locale === 'es' ? 'Foto' : 'Photo',
+        );
         await name.fill('Changed Name');
         await form.locator('[name=locale]').selectOption(locale === 'es' ? 'en' : 'es');
         await form.locator('[name=theme]').selectOption('dark');

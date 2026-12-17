@@ -8,6 +8,7 @@ import { createElement, type ReactNode } from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CreatePanel } from '../src/components/ui/create-panel';
+import { PersonAvatar } from '../src/components/person-avatar';
 import { ActivityLocationFields } from '../src/features/calendar/activity-location-fields';
 import { calendarMessages } from '../src/features/calendar/messages';
 import * as logic from '../src/features/calendar/logic';
@@ -91,6 +92,7 @@ async function components(query: string) {
   });
   const cards = await load('src/features/calendar/event-card.tsx', {
     ...common,
+    '@/components/person-avatar': { PersonAvatar },
     './form': { CalendarForm },
     './activity-response-form': { ActivityResponseForm },
     './fields': fields,
@@ -509,3 +511,25 @@ for (const locale of ['es', 'en'] as const) {
     assert.ok(empty.includes(t.noActivities) && !empty.includes(t.pages));
   });
 }
+
+test('periods repeat the date only when the end falls on another home day', () => {
+  const same = logic.formatPeriod(
+    '2026-12-19T20:00:00Z',
+    '2026-12-19T22:30:00Z',
+    'Europe/Madrid',
+    'es',
+  );
+  assert.equal(same, '19 dic 2026, 21:00–23:30');
+  // 23:30 UTC is already the next day in Madrid.
+  const across = logic.formatPeriod(
+    '2026-12-19T20:00:00Z',
+    '2026-12-19T23:30:00Z',
+    'Europe/Madrid',
+    'es',
+  );
+  assert.equal(across, '19 dic 2026, 21:00 → 20 dic 2026, 0:30');
+  assert.equal(
+    logic.formatPeriod('2026-12-19T20:00:00Z', null, 'Europe/Madrid', 'es'),
+    '19 dic 2026, 21:00',
+  );
+});

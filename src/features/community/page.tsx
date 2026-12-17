@@ -472,8 +472,8 @@ export async function CommunityPage({
       <PageHeader
         title={tab === 'reasons' ? t.configureReasons : t.title}
         action={<CommunityOptions homeId={homeId} locale={locale} tab={tab} />}
+        tabs={<CommunityNav homeId={homeId} locale={locale} tab={tab} />}
       />
-      <CommunityNav homeId={homeId} locale={locale} tab={tab} />
       {tab === 'punishments' && savedPunishment && (
         <SavedNotice params={['saved']}>{t.punishmentCreated}</SavedNotice>
       )}

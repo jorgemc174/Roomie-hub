@@ -3,7 +3,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { SectionTabs } from '@/components/section-tabs';
 import { OptionsMenu } from '@/components/ui/options-menu';
 import { PageHeader } from '@/components/ui/page-header';
-import { getHome, getMembers, requireUser } from '@/lib/data';
+import { getHome, getMembers, requireUser, signedImages } from '@/lib/data';
 import { i18n } from '@/lib/i18n/server';
 import { homeDate } from '@/lib/timezones';
 import { validDate, addDays } from '@/features/organization/logic';
@@ -282,42 +282,49 @@ export async function CalendarPage({
     );
   }
 
+  const avatars = await signedImages(
+    'avatars',
+    data.members.map((m) => m.profiles?.avatar_path),
+  );
   const people = (members: Member[]) =>
-    members.map((m) => ({ user_id: m.user_id, name: m.profiles?.name ?? '' }));
+    members.map((m) => ({
+      user_id: m.user_id,
+      name: m.profiles?.name ?? '',
+      avatar: avatars.get(m.profiles?.avatar_path ?? '') ?? null,
+    }));
   const options = (resources: Resource[]) =>
     resources.map(({ id, name, active }) => ({ id, name, active }));
   const header = (
-    <PageHeader
-      title={t.calendar}
-      description={`${t.timezone}: ${home.timezone}`}
-      action={
-        <OptionsMenu label={`${t.calendar}: ${t.options}`}>
-          <Link
-            href={calendarListHref(base, { view: 'history', kind: data.kind })}
-            aria-current={data.view === 'history' ? 'page' : undefined}
-          >
-            {t.history}
-          </Link>
-          <ResourceSettings homeId={homeId} locale={locale} resources={data.resources} />
-        </OptionsMenu>
-      }
-    />
-  );
-  const tabs = (
     <>
-      <div className="section-navigation">
-        <SectionTabs
-          label={t.calendar}
-          items={[
-            { href: base, label: t.month, current: data.view === 'month' },
-            {
-              href: calendarListHref(base, { view: 'upcoming', kind: data.kind }),
-              label: t.upcoming,
-              current: data.view === 'upcoming',
-            },
-          ]}
-        />
-      </div>
+      <PageHeader
+        title={t.calendar}
+        action={
+          <OptionsMenu label={`${t.calendar}: ${t.options}`}>
+            <Link
+              href={calendarListHref(base, { view: 'history', kind: data.kind })}
+              aria-current={data.view === 'history' ? 'page' : undefined}
+            >
+              {t.history}
+            </Link>
+            <ResourceSettings homeId={homeId} locale={locale} resources={data.resources} />
+          </OptionsMenu>
+        }
+        tabs={
+          <div className="section-navigation">
+            <SectionTabs
+              label={t.calendar}
+              items={[
+                { href: base, label: t.month, current: data.view === 'month' },
+                {
+                  href: calendarListHref(base, { view: 'upcoming', kind: data.kind }),
+                  label: t.upcoming,
+                  current: data.view === 'upcoming',
+                },
+              ]}
+            />
+          </div>
+        }
+      />
       {data.item && !data.target && (
         <p className="notice" role="status">
           {t.missingItem}
@@ -329,7 +336,9 @@ export async function CalendarPage({
     <details className="ui-help">
       <summary>{t.calendarHelp}</summary>
       <p>{t.sourceHelp}</p>
-      <p>{t.timeHelp}</p>
+      <p>
+        {t.timezone}: {home.timezone}. {t.timeHelp}
+      </p>
     </details>
   );
 
@@ -337,7 +346,6 @@ export async function CalendarPage({
     return (
       <div className="organization">
         {header}
-        {tabs}
         <CalendarList
           homeId={homeId}
           locale={locale}
@@ -364,7 +372,6 @@ export async function CalendarPage({
   return (
     <div className="organization">
       {header}
-      {tabs}
       <ManagedCalendar
         homeId={homeId}
         month={data.month}

@@ -26,7 +26,7 @@ export function ActivityResponseForm({
       <fieldset disabled={pending}>
         <legend>{t.yourResponse}</legend>
         {/* Not .row: its generic button reset would hide which answer is selected. */}
-        <div className="inline-actions">
+        <div className="response-options">
           {(['going', 'maybe', 'not_going'] as const).map((answer) => (
             <button
               key={answer}

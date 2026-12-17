@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { PhotoField } from '@/components/photo-field';
 import { ActionForm } from '@/components/action-form';
 import { profileAction, type ActionState } from '@/app/actions';
 import type { Locale, Messages } from '@/lib/i18n/dictionaries';
@@ -116,66 +117,43 @@ export function ProfileForm({
   const visibleImage = preview ?? (remove ? null : saved.image);
   return (
     <ActionForm action={save} label={t.save} pendingLabel={t.saving}>
-      {visibleImage ? (
-        <img
-          src={visibleImage}
-          alt={t.photo}
-          className="image-preview profile-photo"
-          width={90}
-          height={90}
-        />
-      ) : (
-        <span className="avatar" role="img" aria-label={t.photo}>
-          {avatarInitials(draft.name)}
-        </span>
-      )}
-      <label>
-        {t.email}
-        <input type="email" value={email} readOnly autoComplete="email" />
-      </label>
-      <label>
-        {t.name}
-        <input
-          name="name"
-          value={draft.name}
-          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          required
-          minLength={2}
-          maxLength={80}
-          autoComplete="name"
-        />
-      </label>
-      <label>
-        {t.photo}
-        <input
-          ref={input}
-          name="image"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          aria-invalid={!!error}
-          aria-describedby="avatar-hint avatar-error"
-          onChange={(event) => {
-            const selected = event.target.files?.[0] ?? null;
-            const invalid = !!selected && !validAvatarFile(selected);
-            event.target.setCustomValidity(invalid ? t.avatarImageError : '');
-            setError(invalid ? t.avatarImageError : '');
-            if (invalid) {
-              event.target.value = '';
-              setFile(null);
-              setPreview(null);
-              return;
-            }
-            setFile(selected);
-            if (selected) {
-              const url = URL.createObjectURL(selected);
-              urls.current.push(url);
-              setPreview(url);
-              setRemove(false);
-            } else setPreview(null);
-          }}
-        />
-        <small id="avatar-hint">{t.avatarImageHint}</small>
-      </label>
+      <PhotoField
+        ref={input}
+        name="image"
+        shape="round"
+        label={t.photo}
+        hint={t.avatarImageHint}
+        hintId="avatar-hint"
+        aria-invalid={!!error}
+        aria-describedby="avatar-hint avatar-error"
+        onChange={(event) => {
+          const selected = event.target.files?.[0] ?? null;
+          const invalid = !!selected && !validAvatarFile(selected);
+          event.target.setCustomValidity(invalid ? t.avatarImageError : '');
+          setError(invalid ? t.avatarImageError : '');
+          if (invalid) {
+            event.target.value = '';
+            setFile(null);
+            setPreview(null);
+            return;
+          }
+          setFile(selected);
+          if (selected) {
+            const url = URL.createObjectURL(selected);
+            urls.current.push(url);
+            setPreview(url);
+            setRemove(false);
+          } else setPreview(null);
+        }}
+      >
+        {visibleImage ? (
+          <img src={visibleImage} alt="" className="profile-photo" width={90} height={90} />
+        ) : (
+          <span className="avatar profile-photo" aria-hidden="true">
+            {avatarInitials(draft.name)}
+          </span>
+        )}
+      </PhotoField>
       <small id="avatar-error" role={error ? 'alert' : undefined}>
         {error}
       </small>
@@ -201,6 +179,22 @@ export function ProfileForm({
           {t.removeImage}
         </label>
       )}
+      <label>
+        {t.email}
+        <input type="email" value={email} readOnly autoComplete="email" />
+      </label>
+      <label>
+        {t.name}
+        <input
+          name="name"
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          required
+          minLength={2}
+          maxLength={80}
+          autoComplete="name"
+        />
+      </label>
       <div className="form-row">
         <label id="profile-language">
           {t.language}

@@ -1,3 +1,4 @@
+import { HomeImageField } from '@/components/photo-field';
 import { HomeMembers } from '@/components/home-members';
 import { CopyButton } from '@/components/ui/copy-button';
 import { financeAction } from '@/features/expenses/actions';
@@ -26,7 +27,7 @@ export default async function Settings({ params }: { params: Promise<{ homeId: s
   if (!url) throw new Error('site_url_missing');
   return (
     <div className="narrow stack">
-      <header className="page-head">
+      <header className="page-head ui-page-header">
         <div>
           <h1>{t.homeSettings}</h1>
           <p>{t.homeDetailsBody}</p>
@@ -37,22 +38,17 @@ export default async function Settings({ params }: { params: Promise<{ homeId: s
         <p>{home.name}</p>
         <ActionForm action={homeAction.bind(null, 'update')} label={t.save} pendingLabel={t.saving}>
           <input type="hidden" name="home_id" value={homeId} />
-          {image && <img src={image} alt={t.homeImage} className="image-preview" />}
+          <HomeImageField
+            key={home.image_path ?? 'none'}
+            image={image}
+            label={t.homeImage}
+            hint={t.imageHint}
+            removeLabel={home.image_path ? t.removeImage : undefined}
+          />
           <label>
             {t.homeName}
             <input name="name" defaultValue={home.name} required minLength={2} maxLength={80} />
           </label>
-          <label>
-            {t.homeImage}
-            <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
-            <small>{t.imageHint}</small>
-          </label>
-          {home.image_path && (
-            <label className="checkbox">
-              <input name="remove_image" type="checkbox" />
-              {t.removeImage}
-            </label>
-          )}
           <div className="form-row">
             <label>
               {t.currency}

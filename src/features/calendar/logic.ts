@@ -33,6 +33,15 @@ export function formatInstant(instant: string, zone: string, locale: string) {
     timeStyle: 'short',
   }).format(new Date(instant));
 }
+// «19 dic 2026, 21:00–23:30»: the end repeats its date only when it falls on another day.
+export function formatPeriod(start: string, end: string | null, zone: string, locale: string) {
+  const from = formatInstant(start, zone, locale);
+  if (!end) return from;
+  if (homeDate(zone, start) !== homeDate(zone, end))
+    return `${from} → ${formatInstant(end, zone, locale)}`;
+  const time = new Intl.DateTimeFormat(locale, { timeZone: zone, timeStyle: 'short' });
+  return `${from}–${time.format(new Date(end))}`;
+}
 export const eventSources: EventSource[] = ['tasks', 'reservations', 'activities', 'expenses'];
 // Activities and reservations are managed inside the calendar: their links open the
 // start day and keep the record ID, also when the record is beyond a history page.

@@ -153,7 +153,10 @@ export function CalendarView({
         </div>
         <div className="calendar-grid" role="group" aria-label={t.calendar}>
           {days.map((d) => {
-            const count = filtered.filter((e) => eventOnDay(e, d, timezone)).length;
+            const onDay = filtered.filter((e) => eventOnDay(e, d, timezone)),
+              kinds = eventSources
+                .map((type) => ({ type, n: onDay.filter((e) => e.sourceType === type).length }))
+                .filter(({ n }) => n > 0);
             return (
               <button
                 type="button"
@@ -162,17 +165,34 @@ export function CalendarView({
                 className={`calendar-day ${d === day ? 'selected' : ''} ${d === today ? 'today' : ''}`}
                 aria-current={d === today ? 'date' : undefined}
                 aria-pressed={d === day}
-                aria-label={`${label(d, { dateStyle: 'full' })}: ${count} ${t.events}`}
+                aria-label={`${label(d, { dateStyle: 'full' })}: ${onDay.length} ${t.events}${kinds.map(({ type, n }) => `, ${t[type]} ${n}`).join('')}`}
                 onClick={() => {
                   if (d !== day || search.has('item') || search.has('create')) update({ day: d });
                 }}
               >
                 <span>{Number(d.slice(8))}</span>
-                {count > 0 && <span className="calendar-count">{count}</span>}
+                {kinds.length > 0 && (
+                  <span className="calendar-dots">
+                    {kinds.map(({ type }) => (
+                      <span key={type} className={`calendar-dot kind-${type}`} />
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+        {/* The day buttons already name each kind; the key is for sighted readers. */}
+        <p className="calendar-key" aria-hidden="true">
+          {eventSources
+            .filter((type) => types.includes(type))
+            .map((type) => (
+              <span key={type}>
+                <span className={`calendar-dot kind-${type}`} />
+                {t[type]}
+              </span>
+            ))}
+        </p>
       </section>
       <section className="stack" aria-labelledby="calendar-agenda-heading">
         <h2 id="calendar-agenda-heading" aria-live="polite">
