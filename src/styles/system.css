@@ -162,6 +162,16 @@ textarea {
 }
 .home-heading .mini-cover {
   flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+@media (max-width: 640px) {
+  .home-heading .mini-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
 }
 .home-heading h1,
 .home-heading p {

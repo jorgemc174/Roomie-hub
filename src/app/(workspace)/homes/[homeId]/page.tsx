@@ -36,7 +36,7 @@ export default async function HomePage({ params }: { params: Promise<{ homeId: s
       <header className="page-head">
         <div className="home-heading">
           {image ? (
-            <img className="mini-cover" src={image} alt="" width={40} height={40} />
+            <img className="mini-cover" src={image} alt="" width={56} height={56} />
           ) : (
             <div className="mini-cover" aria-hidden="true">
               <House size={24} />
